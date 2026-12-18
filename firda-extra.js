@@ -740,7 +740,7 @@
      RENDER: PROFIEL
      ============================================================ */
   G.rProf = function () {
-    var el = $("prof"); if (!el) return;
+    var el = $("fgProf"); if (!el) return;
     var x = X(), a = api.a;
     var s = JSON.stringify([x, a.name, a.level, a.xp, a.wins, a.losses, a.best, a.perfect, a.letters, a.qc, a.skin, a.owned.length, a.ach.length, a.seen.length, a.coins, a.fast, a.top, a.total]);
     if (!sig("prof", s) && el.firstChild) return;
@@ -751,11 +751,11 @@
     (x.titles || []).forEach(function (t) { if (SPT[t]) titles.push([t, SPT[t]]); });
     var curT = x.title && titles.some(function (t) { return t[0] === x.title; }) ? x.title : titles[titles.length - 1][0];
     var xAch = x.ach.length;
-    el.innerHTML =
+    var html =
       '<div class="hero prof-h"><canvas class="av fgpav" width="90" height="105" aria-label="Jouw avatar"></canvas><div class="fgpi"><h2>' + esc(x.badge ? x.badge + " " : "") + esc(a.name) + '</h2><div class="fgtl">🏷️ ' + esc(G.title(lv)) + '</div>' +
       '<div class="fglv"><b>Level ' + lv + '</b><div class="bar"><div style="width:' + pct + '%"></div></div><small>' + a.xp + " / " + need + " XP · nog " + (need - a.xp) + " tot level " + (lv + 1) + "</small></div></div></div>" +
-      '<div class="panel"><h2>📊 Spelersstatistieken</h2><div class="grid fgst">' +
-      [["🏆", "Gewonnen", a.wins], ["💀", "Verloren", a.losses], ["🎯", "Winst%", wr + "%"], ["🔥", "Beste reeks", a.best], ["💎", "Perfect", a.perfect], ["🔤", "Letters", a.letters], ["🧠", "Quiz goed", a.qc], ["⚔️", "Duels gewonnen", x.duelsWon], ["👹", "Bazen verslagen", x.boss.kills], ["📦", "Boxes geopend", x.opened], ["🎭", "Skins", a.owned.length + "/" + api.le.length], ["📚", "Woorden", a.seen.length + "/" + api.Z.length]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + c[2] + "</strong></div>"; }).join("") + "</div></div>" +
+      '<div class="panel"><h2>📊 Extra statistieken</h2><div class="grid fgst">' +
+      [["🎯", "Winst%", wr + "%"], ["🔤", "Letters", a.letters], ["🧠", "Quiz goed", a.qc], ["⚔️", "Duels gewonnen", x.duelsWon], ["👹", "Bazen verslagen", x.boss.kills], ["📦", "Boxes geopend", x.opened]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + c[2] + "</strong></div>"; }).join("") + "</div></div>" +
       '<div class="panel"><h2>🏅 Persoonlijke records</h2><div class="grid fgst">' +
       [["⚡", "Snelste winst", a.fast ? a.fast + "s" : "–"], ["💰", "Beste potje", a.top ? "€" + a.top : "–"], ["🔥", "Langste reeks", a.best || 0], ["📏", "Langste woord", x.rec.longest ? api.Ue(x.rec.longest) : "–"], ["⏱️", "Tijdmodus", (x.rec.time || 0) + " wrd"], ["🟣", "Expertmodus", (x.rec.expert || 0) + "/5"], ["👹", "Hoogste baas", x.rec.boss || "–"], ["💵", "Munten vandaag", "€" + (x.rec.dayCoinsD === today() ? x.rec.dayCoins : 0)]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + esc(c[2]) + "</strong></div>"; }).join("") + "</div></div>" +
       '<div class="panel"><h2>🎨 Avatar aanpassen</h2>' +
@@ -767,6 +767,10 @@
       '<p class="m">Skin wisselen kan in de <a href="#" data-go3="shop">Skinwinkel</a>. Naam wijzig je in <a href="#" data-go3="set">Instellingen</a>.</p></div>' +
       '<div class="panel"><h2>🏆 Verzamelde prestaties <small class="m">' + (a.ach.length + xAch) + " behaald</small></h2>" +
       '<div class="fgbadges">' + a.ach.map(function (id) { var d = api.ACH.filter(function (z) { return z[0] === id; })[0]; return d ? '<span class="fgbg" title="' + esc(d[2]) + '">🏅 ' + esc(d[1]) + "</span>" : ""; }).join("") + X_ACH.filter(function (d) { return x.ach.indexOf(d.id) > -1; }).map(function (d) { return '<span class="fgbg" style="border-color:' + RAR_C[d.rar] + '" title="' + esc(d.d) + '">💎 ' + esc(d.n) + "</span>"; }).join("") + "</div></div>";
+    var cut = html.indexOf('<div class="panel"><h2>📊 Extra statistieken'), el2 = $("fgProf2");
+    el.innerHTML = html.slice(0, cut);          /* hero bovenaan, direct onder de bestaande statistieken volgt de rest */
+    if (el2) el2.innerHTML = html.slice(cut);
+    el = el.parentNode;
     el.querySelectorAll("[data-bg]").forEach(function (b) { b.onclick = function () { x.bg = b.dataset.bg; save(); api.U("ok"); api.Q(); }; });
     el.querySelectorAll("[data-bd]").forEach(function (b) { b.onclick = function () { x.badge = b.dataset.bd; save(); api.U("ok"); api.Q(); }; });
     el.querySelectorAll("[data-fr]").forEach(function (b) { b.onclick = function () { x.frame = b.dataset.fr; save(); api.U("ok"); api.Q(); }; });
@@ -796,7 +800,7 @@
      ============================================================ */
   G.post = function (p) {
     try {
-      if (p === "shop") G.rShop(); else if (p === "ach") G.rAch(); else if (p === "home") G.rHome(); else if (p === "mode") G.rMode(); else if (p === "prof") G.rProf();
+      if (p === "shop") G.rShop(); else if (p === "ach") G.rAch(); else if (p === "home") G.rHome(); else if (p === "mode") G.rMode(); else if (p === "stats") G.rProf();
     } catch (e) { try { console.warn("FGx.post", p, e); } catch (z) {} }
   };
   G.refresh = function () {
@@ -1176,7 +1180,8 @@
       var st = document.createElement("style"); st.id = "fgx-css"; st.textContent = CSS; document.head.appendChild(st);
       /* pagina-containers (alleen als index.html ze niet al bevat) */
       var main = document.querySelector("main"), quiz = $("quiz");
-      ["mode", "prof"].forEach(function (id) { if (!$(id) && main) { var s = document.createElement("section"); s.className = "page"; s.id = id; main.insertBefore(s, quiz || null); } });
+      ["mode"].forEach(function (id) { if (!$(id) && main) { var s = document.createElement("section"); s.className = "page"; s.id = id; main.insertBefore(s, quiz || null); } });
+      var stp = $("stats"); if (stp && !$("fgProf")) { var pf = document.createElement("div"); pf.id = "fgProf"; stp.insertBefore(pf, stp.firstChild); var p2 = document.createElement("div"); p2.id = "fgProf2"; var sc = $("sc"); stp.insertBefore(p2, sc ? sc.nextSibling : null); }
       /* spelmodus-balk bovenaan de spelpagina */
       var pl = $("play");
       if (pl && !$("fgRun")) { var rb = document.createElement("div"); rb.id = "fgRun"; rb.hidden = true; rb.setAttribute("role", "status"); pl.insertBefore(rb, pl.firstChild); }
