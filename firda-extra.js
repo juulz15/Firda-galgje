@@ -753,7 +753,7 @@
     var xAch = x.ach.length;
     var html =
       '<div class="hero prof-h"><canvas class="av fgpav" width="90" height="105" aria-label="Jouw avatar"></canvas><div class="fgpi"><h2>' + esc(x.badge ? x.badge + " " : "") + esc(a.name) + '</h2><div class="fgtl">🏷️ ' + esc(G.title(lv)) + '</div>' +
-      '<div class="fglv"><b>Level ' + lv + '</b><div class="bar"><div style="width:' + pct + '%"></div></div><small>' + a.xp + " / " + need + " XP · nog " + (need - a.xp) + " tot level " + (lv + 1) + "</small></div></div></div>" +
+      '<div class="fglv"><b>Level ' + lv + '</b><div class="bar"><div style="width:' + pct + '%"></div></div><small>' + a.xp + " / " + need + " XP · nog " + (need - a.xp) + " tot level " + (lv + 1) + "</small></div><small class=\"m\">Profielversie 18-12-b</small></div></div>" +
       '<div class="panel"><h2>📊 Extra statistieken</h2><div class="grid fgst">' +
       [["🎯", "Winst%", wr + "%"], ["🔤", "Letters", a.letters], ["🧠", "Quiz goed", a.qc], ["⚔️", "Duels gewonnen", x.duelsWon], ["👹", "Bazen verslagen", x.boss.kills], ["📦", "Boxes geopend", x.opened]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + c[2] + "</strong></div>"; }).join("") + "</div></div>" +
       '<div class="panel"><h2>🏅 Persoonlijke records</h2><div class="grid fgst">' +
