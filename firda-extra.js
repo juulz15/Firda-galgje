@@ -764,13 +764,19 @@
       '<p class="m">Kader</p><div class="chips">' + x.frames.map(function (f) { return '<button data-fr="' + f + '" class="' + (x.frame === f ? "on" : "") + '">' + esc(FRL[f].n) + "</button>"; }).join("") + "</div>" +
       '<p class="m">Winst-effect</p><div class="chips">' + x.fxO.map(function (f) { return '<button data-fx="' + f + '" class="' + (x.fx === f ? "on" : "") + '">' + FXL[f].e + " " + esc(FXL[f].n) + "</button>"; }).join("") + "</div>" +
       '<p class="m">Gekozen titel</p><div class="chips">' + titles.map(function (t) { return '<button data-ti="' + t[0] + '" class="' + (curT === t[0] ? "on" : "") + '">' + esc(t[1]) + "</button>"; }).join("") + "</div>" +
-      '<p class="m">Skin wisselen kan in de <a href="#" data-go3="shop">Skinwinkel</a>. Naam wijzig je in <a href="#" data-go3="set">Instellingen</a>.</p></div>' +
+      '<p class="m">Spelersnaam</p><div class="zo-row" style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="fgNm" maxlength="16" value="' + esc(a.name) + '" aria-label="Spelersnaam" autocomplete="off" style="flex:1;min-width:150px;padding:10px;font-size:16px"><button class="pc" id="fgNs" type="button">Naam opslaan</button></div>' +
+      '<p class="m">Skin</p><select id="fgSk" aria-label="Kies je skin" style="width:100%;padding:10px;font-size:16px">' + api.le.filter(function (k) { return a.owned.indexOf(k.id) > -1; }).map(function (k) { return '<option value="' + esc(k.id) + '"' + (a.skin === k.id ? " selected" : "") + ">" + esc(k.name) + " · " + esc(k.rar) + "</option>"; }).join("") + '</select>' +
+      '<p class="m">Meer skins koop je in de <a href="#" data-go3="shop">Skinwinkel</a>.</p></div>' +
       '<div class="panel"><h2>🏆 Verzamelde prestaties <small class="m">' + (a.ach.length + xAch) + " behaald</small></h2>" +
       '<div class="fgbadges">' + a.ach.map(function (id) { var d = api.ACH.filter(function (z) { return z[0] === id; })[0]; return d ? '<span class="fgbg" title="' + esc(d[2]) + '">🏅 ' + esc(d[1]) + "</span>" : ""; }).join("") + X_ACH.filter(function (d) { return x.ach.indexOf(d.id) > -1; }).map(function (d) { return '<span class="fgbg" style="border-color:' + RAR_C[d.rar] + '" title="' + esc(d.d) + '">💎 ' + esc(d.n) + "</span>"; }).join("") + "</div></div>";
     var cut = html.indexOf('<div class="panel"><h2>📊 Extra statistieken'), el2 = $("fgProf2");
     el.innerHTML = html.slice(0, cut);          /* hero bovenaan, direct onder de bestaande statistieken volgt de rest */
     if (el2) el2.innerHTML = html.slice(cut);
     el = el.parentNode;
+    var ns = $("fgNs"), nm = $("fgNm"), sk = $("fgSk");
+    if (ns) ns.onclick = function () { var v = (nm.value || "").trim(); if (!v || v === api.a.name) return; $("ni").value = v; $("ns").click(); };
+    if (nm) nm.onkeydown = function (e) { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); ns.click(); } };
+    if (sk) sk.onchange = function () { if (api.a.owned.indexOf(sk.value) > -1) { api.a.skin = sk.value; save(); api.U("ok"); api.Q(); } };
     el.querySelectorAll("[data-bg]").forEach(function (b) { b.onclick = function () { x.bg = b.dataset.bg; save(); api.U("ok"); api.Q(); }; });
     el.querySelectorAll("[data-bd]").forEach(function (b) { b.onclick = function () { x.badge = b.dataset.bd; save(); api.U("ok"); api.Q(); }; });
     el.querySelectorAll("[data-fr]").forEach(function (b) { b.onclick = function () { x.frame = b.dataset.fr; save(); api.U("ok"); api.Q(); }; });
