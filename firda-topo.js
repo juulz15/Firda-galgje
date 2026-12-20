@@ -55,7 +55,7 @@
   var built = false, UI = {};
   var view = { cx: 180, cy: 77, w: 360 };   // midden en breedte in kaart-eenheden (1 eenheid = 1 graad)
   var pin = null;         // {lat, lon}
-  var animId = 0;
+  var animTok = 0, animId = 0;
 
   function pool(reg) { return CAPS.filter(function (c) { return reg === "all" || c.r === reg; }); }
   function startRound(reg) {
@@ -153,21 +153,25 @@
   function drawPin(p, at, cls) {
     // een prikker: dun stokje met een ronde kop; de punt staat precies op de plek
     var g = mk("g", { "data-px": 1, "data-x": at.x, "data-y": at.y, "class": "tp-pin " + (cls || "") }, UI.ov);
-    mk("line", { x1: 0, y1: 0, x2: 0, y2: -20, "class": "tp-stick" }, g);
-    mk("circle", { cx: 0, cy: -23, r: 6, "class": "tp-head" }, g);
-    mk("circle", { cx: 0, cy: 0, r: 1.6, "class": "tp-tip" }, g);
+    var i = mk("g", { "class": "tp-in" }, g);
+    mk("line", { x1: 0, y1: 0, x2: 0, y2: -20, "class": "tp-stick" }, i);
+    mk("circle", { cx: 0, cy: -23, r: 6, "class": "tp-head" }, i);
+    mk("circle", { cx: 0, cy: 0, r: 1.6, "class": "tp-tip" }, i);
     return g;
   }
   function drawTarget(c, at, label) {
     var g = mk("g", { "data-px": 1, "data-x": at.x, "data-y": at.y, "class": "tp-tgt" }, UI.ov);
-    mk("circle", { cx: 0, cy: 0, r: 9, "class": "tp-ring" }, g);
-    mk("circle", { cx: 0, cy: 0, r: 3.2, "class": "tp-dot" }, g);
-    var t = mk("text", { x: 0, y: -14, "text-anchor": "middle", "class": "tp-lab" }, g); t.textContent = label;
+    mk("circle", { cx: 0, cy: 0, r: 9, "class": "tp-rip" }, g);
+    mk("circle", { cx: 0, cy: 0, r: 9, "class": "tp-rip r2" }, g);
+    var i = mk("g", { "class": "tp-in" }, g);
+    mk("circle", { cx: 0, cy: 0, r: 9, "class": "tp-ring" }, i);
+    mk("circle", { cx: 0, cy: 0, r: 3.2, "class": "tp-dot" }, i);
+    var t = mk("text", { x: 0, y: -14, "text-anchor": "middle", "class": "tp-lab" }, i); t.textContent = label;
     return g;
   }
   function redrawPin() {
     UI.ov.querySelectorAll(".tp-pin.me").forEach(function (n) { n.remove(); });
-    if (pin && S && S.phase === "ask") { var xy = ll2xy(pin.lat, pin.lon, view.cx); drawPin(pin, xy, "me"); }
+    if (pin && S && S.phase === "ask") { var xy = ll2xy(pin.lat, pin.lon, view.cx); drawPin(pin, xy, "me drop"); }
     apply();
   }
 
@@ -256,11 +260,12 @@
   }
   function nextQ() {
     if (!S || S.phase !== "result") return;
-    S.i++; pin = null;
+    animTok++; S.i++; pin = null;
     if (S.i >= S.qs.length) { endRound(false); return; }
     S.phase = "ask"; S.res = null; show(false);
   }
   function endRound(aborted) {
+    animTok++;
     var t = X(), api = G.api(), s = S; S = null; pin = null;
     if (!s) return;
     var extra = "";
@@ -298,19 +303,58 @@
       var cls = r.v === "hit" ? "hit" : r.v === "near" ? "near" : "miss";
       var txt = r.v === "hit" ? "🎯 Raak!" : r.v === "near" ? "👍 Dichtbij!" : "❌ Ernaast";
       res.hidden = false; res.className = "tp-res " + cls;
-      res.innerHTML = '<div class="tp-rt">' + txt + '</div><div>Je pin lag <b>' + r.d.toLocaleString("nl-NL") + " km</b> van " + esc(c.hs) + " vandaan." + (r.coins || r.xp ? '<div class="m">' + (r.coins ? "+€" + r.coins + ",-" : "") + (r.coins && r.xp ? " · " : "") + (r.xp ? "+" + r.xp + " XP" : "") + "</div>" : "") + "</div>";
+      var money = (r.coins || r.xp ? '<div class="m tp-rw">' + (r.coins ? "+€" + r.coins + ",-" : "") + (r.coins && r.xp ? " · " : "") + (r.xp ? "+" + r.xp + " XP" : "") + "</div>" : "");
+      var vr = '<div class="tp-rt tp-vd">' + txt + "</div>";
       ok.hidden = false; ok.disabled = false; ok.textContent = last ? "🏁 Afronden" : "Volgende ➜"; ok.onclick = nextQ;
-      // toon juiste plek, jouw pin en de lijn
+      var tok = ++animTok, fast = !animate || reduce;
       var pp = ll2xy(r.pin.lat, r.pin.lon, view.cx), pt = ll2xy(c.lat, c.lon, pp.x);
       var hlp = DATA.paths[c.id];
-      if (hlp) [-360, 0, 360].forEach(function (o) { var p = mk("path", { d: hlp, "class": "tp-hlp" }, UI.hl); p.setAttribute("transform", "translate(" + o + " 0)"); });
-      mk("line", { x1: pp.x, y1: pp.y, x2: pt.x, y2: pt.y, "class": "tp-line" }, UI.ov);
-      drawTarget(c, pt, c.hs); drawPin(r.pin, pp, "me");
-      // zoom zodat beide punten in beeld zijn
       var dx = Math.abs(pt.x - pp.x), dy = Math.abs(pt.y - pp.y), b = boxSize();
-      var w = Math.max(dx + 14, (dy + 10) * b.w / b.h, 12) * 1.5;
-      goTo({ cx: (pt.x + pp.x) / 2, cy: (pt.y + pp.y) / 2, w: Math.min(w, 360) }, true);
-      setTimeout(apply, 700);
+      var w = Math.min(360, Math.max(dx + 14, (dy + 10) * b.w / b.h, 12) * 1.5);
+      var cam = { cx: (pt.x + pp.x) / 2, cy: (pt.y + pp.y) / 2, w: w };
+      function dtxt(n) { return Math.round(n).toLocaleString("nl-NL"); }
+      function panel(n, done) {
+        res.innerHTML = vr.replace("tp-vd", "tp-vd" + (done ? " on" : "")) + "<div>Je pin lag <b>" + dtxt(n) + " km</b> van " + esc(c.hs) + " vandaan." + (done ? money : "") + "</div>";
+      }
+      function showHl() { if (hlp) [-360, 0, 360].forEach(function (o) { var p = mk("path", { d: hlp, "class": "tp-hlp" }, UI.hl); p.setAttribute("transform", "translate(" + o + " 0)"); }); }
+      var ln = mk("line", { x1: pp.x, y1: pp.y, x2: pt.x, y2: pt.y, "class": "tp-line" }, UI.ov);
+      var lab = mk("g", { "data-px": 1, "data-x": (pp.x + pt.x) / 2, "data-y": (pp.y + pt.y) / 2, "class": "tp-dl" }, UI.ov);
+      var lb = mk("g", { "class": "tp-in" }, lab);
+      mk("rect", { x: -34, y: 16, width: 68, height: 22, rx: 11, "class": "tp-dlb" }, lb);
+      var lt = mk("text", { x: 0, y: 31.5, "text-anchor": "middle", "class": "tp-dlt" }, lb);
+      lt.textContent = dtxt(r.d) + " km";
+      function finish() {
+        if (tok !== animTok) return;
+        ln.setAttribute("x2", pt.x); ln.setAttribute("y2", pt.y); lt.textContent = dtxt(r.d) + " km";
+        panel(r.d, true); res.classList.add("done"); apply();
+      }
+      if (fast) {
+        showHl(); drawTarget(c, pt, c.hs); drawPin(r.pin, pp, "me");
+        goTo(cam, false); finish(); return;
+      }
+      // geanimeerde onthulling in stappen
+      drawPin(r.pin, pp, "me");
+      lab.style.opacity = 0; ln.setAttribute("x2", pp.x); ln.setAttribute("y2", pp.y);
+      panel(0, false); res.classList.remove("done");
+      goTo(cam, true);
+      setTimeout(function () {                       // 1. juiste plek verschijnt
+        if (tok !== animTok) return;
+        showHl(); var tg = drawTarget(c, pt, c.hs); tg.classList.add("pop"); apply();
+        try { G.api().U("click"); } catch (e) {}
+      }, 800);
+      setTimeout(function () {                       // 2. lijn groeit en de afstand telt op
+        if (tok !== animTok) return;
+        lab.style.opacity = 1; lab.classList.add("pop");
+        var t0 = performance.now(), D = Math.min(1700, 900 + r.d * 0.25);
+        (function stp(now) {
+          if (tok !== animTok) return;
+          var k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 3);
+          ln.setAttribute("x2", pp.x + (pt.x - pp.x) * e); ln.setAttribute("y2", pp.y + (pt.y - pp.y) * e);
+          var n = r.d * e; lt.textContent = dtxt(n) + " km"; panel(n, false);
+          lab.setAttribute("data-x", pp.x + (pt.x - pp.x) * e / 2); lab.setAttribute("data-y", pp.y + (pt.y - pp.y) * e / 2); apply();
+          if (k < 1) requestAnimationFrame(stp); else finish();
+        })(t0);
+      }, 1250);
     }
   }
   function menu() {
@@ -362,6 +406,19 @@
     ".tp-sea{fill:#0d2a45}.tp-grat line{stroke:#ffffff12;stroke-width:.15}" +
     ".tp-c{fill:#3a6aa3;stroke:#0b1d33;stroke-width:.12;vector-effect:non-scaling-stroke;stroke-width:.8px;stroke-linejoin:round}" +
     ".tp-hlp{fill:#18c79a;stroke:#fff;stroke-width:1.4px;vector-effect:non-scaling-stroke;opacity:.95}" +
+    ".tp-in{transform-box:view-box}" +
+    ".tp-pin.drop .tp-in{animation:tpDrop .45s cubic-bezier(.3,1.4,.5,1) both}" +
+    "@keyframes tpDrop{0%{transform:translateY(-70px);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}" +
+    ".tp-tgt.pop .tp-in{animation:tpPop .6s cubic-bezier(.2,1.6,.4,1) both}" +
+    "@keyframes tpPop{0%{transform:translateY(-90px) scale(.2);opacity:0}70%{opacity:1}100%{transform:none;opacity:1}}" +
+    ".tp-rip{fill:none;stroke:#00e5bd;stroke-width:2;opacity:0;pointer-events:none}.tp-tgt.pop .tp-rip{animation:tpRip 1.3s ease-out .35s 2}.tp-tgt.pop .tp-rip.r2{animation-delay:.7s}" +
+    "@keyframes tpRip{0%{transform:scale(.6);opacity:.9}100%{transform:scale(4.2);opacity:0}}" +
+    ".tp-dl{pointer-events:none}.tp-dl.pop .tp-in{animation:tpPop2 .35s ease-out both}@keyframes tpPop2{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}" +
+    ".tp-dlb{fill:#0b1424;stroke:#ffd24a;stroke-width:1.5}.tp-dlt{fill:#fff;font:800 12px system-ui,sans-serif}" +
+    ".tp-hlp{animation:tpHl .8s ease-out both}@keyframes tpHl{from{opacity:0}to{opacity:.95}}" +
+    ".tp-vd{opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}.tp-vd.on{opacity:1;transform:none}" +
+    ".tp-rw{animation:tpRw .5s cubic-bezier(.2,1.6,.4,1) both}@keyframes tpRw{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}" +
+    ".tp-res.hit.done{animation:tpGlow 1s ease-out}@keyframes tpGlow{0%{box-shadow:0 0 0 0 #00e5bd99}100%{box-shadow:0 0 0 22px #00e5bd00}}" +
     ".tp-line{stroke:#ffd24a;stroke-width:2px;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}" +
     ".tp-stick{stroke:#fff;stroke-width:2.2;stroke-linecap:round}.tp-head{fill:#ff4d6a;stroke:#fff;stroke-width:2}.tp-tip{fill:#fff}" +
     ".tp-pin{pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}.tp-ring{fill:#00e5bd22;stroke:#00e5bd;stroke-width:2}.tp-dot{fill:#00e5bd}" +
@@ -373,6 +430,6 @@
     ".tp-regs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:10px;margin:8px 0 14px}.tp-reg{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border-radius:16px;background:#243852;border:2px solid transparent;color:#fff;box-shadow:none}.tp-reg i{font-size:30px;font-style:normal}.tp-reg small{color:var(--m,#9fb2cc)}.tp-reg.on{border-color:var(--c,#00e5bd);background:#1d4a4f}" +
     ".tp-go{display:flex}.tp-go button{flex:1;padding:14px;font-size:17px}.tp-st{grid-template-columns:repeat(3,minmax(0,1fr))}.tp-last{border-color:#ffbd50}" +
     "@media(max-width:560px){.tp-st{grid-template-columns:repeat(2,minmax(0,1fr))}.tp-map{height:clamp(280px,52vh,520px)}}" +
-    "@media(prefers-reduced-motion:reduce){.tp-pin{transition:none}}";
+    "@media(prefers-reduced-motion:reduce){.tp-in,.tp-rip,.tp-hlp,.tp-vd,.tp-rw{animation:none!important;transition:none!important}.tp-vd{opacity:1;transform:none}}";
   document.head.appendChild(st);
 })();
