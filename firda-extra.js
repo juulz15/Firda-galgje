@@ -134,7 +134,7 @@
     { id: "d_l3", t: "Win 3 woorden van 10+ letters", k: "long", n: 3, r: 50 },
     { id: "d_c3", t: "Win in 3 verschillende categorieën", k: "cats", n: 3, r: 60 },
     { id: "d_s5", t: "Haal een winreeks van 5", k: "combo", n: 5, r: 80, max: 1 },
-    { id: "d_q5", t: "Beantwoord 5 quizvragen goed", k: "quiz", n: 5, r: 40 },
+    { id: "d_q5", t: "Pin 5 hoofdsteden raak (Topo)", k: "quiz", n: 5, r: 40 },
     { id: "d_d1", t: "Win 1 duel", k: "duel", n: 1, r: 70 },
     { id: "d_m1", t: "Speel 1 spelmodus uit (Spelmodi)", k: "run", n: 1, r: 60 },
     { id: "d_lt", t: "Raad 40 letters", k: "letters", n: 40, r: 30 }
@@ -148,7 +148,7 @@
     { id: "w_s10", t: "Haal een winreeks van 10", k: "combo", n: 10, r: 350, box: "s", max: 1 },
     { id: "w_d3", t: "Win 3 duels", k: "duel", n: 3, r: 300, box: "b" },
     { id: "w_m5", t: "Speel 5 spelmodi uit", k: "run", n: 5, r: 300, box: "b" },
-    { id: "w_q30", t: "Beantwoord 30 quizvragen goed", k: "quiz", n: 30, r: 250, box: "b" }
+    { id: "w_q30", t: "Pin 30 hoofdsteden raak (Topo)", k: "quiz", n: 30, r: 250, box: "b" }
   ];
 
   /* ----- speciale prestaties (zeldzaamheid: Common/Rare/Epic/Legendary/Secret) ----- */
@@ -239,6 +239,8 @@
     if (perfect) m += .2;
     return m;
   };
+  G.api = function () { return api; };
+  G.grantBox = function (t) { if (boxCap()) giveBox(t, 1, false); };
   G.avBg = function () { try { var x = api.a.x2; return (x && /^#[0-9a-f]{6}$/i.test(x.bg) && x.bg) || "#e5edf8"; } catch (e) { return "#e5edf8"; } };
 
   G.onLevel = function (lv) {
@@ -755,7 +757,7 @@
       '<div class="hero prof-h"><canvas class="av fgpav" width="90" height="105" aria-label="Jouw avatar"></canvas><div class="fgpi"><h2>' + esc(x.badge ? x.badge + " " : "") + esc(a.name) + '</h2><div class="fgtl">🏷️ ' + esc(G.title(lv)) + '</div>' +
       '<div class="fglv"><b>Level ' + lv + '</b><div class="bar"><div style="width:' + pct + '%"></div></div><small>' + a.xp + " / " + need + " XP · nog " + (need - a.xp) + " tot level " + (lv + 1) + "</small></div><small class=\"m\">Profielversie 18-12-b</small></div></div>" +
       '<div class="panel"><h2>📊 Extra statistieken</h2><div class="grid fgst">' +
-      [["🎯", "Winst%", wr + "%"], ["🔤", "Letters", a.letters], ["🧠", "Quiz goed", a.qc], ["⚔️", "Duels gewonnen", x.duelsWon], ["👹", "Bazen verslagen", x.boss.kills], ["📦", "Boxes geopend", x.opened]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + c[2] + "</strong></div>"; }).join("") + "</div></div>" +
+      [["🎯", "Winst%", wr + "%"], ["🔤", "Letters", a.letters], ["🌍", "Topo raak", (x.topo && x.topo.hit) | 0], ["⚔️", "Duels gewonnen", x.duelsWon], ["👹", "Bazen verslagen", x.boss.kills], ["📦", "Boxes geopend", x.opened]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + c[2] + "</strong></div>"; }).join("") + "</div></div>" +
       '<div class="panel"><h2>🏅 Persoonlijke records</h2><div class="grid fgst">' +
       [["⚡", "Snelste winst", a.fast ? a.fast + "s" : "–"], ["💰", "Beste potje", a.top ? "€" + a.top : "–"], ["🔥", "Langste reeks", a.best || 0], ["📏", "Langste woord", x.rec.longest ? api.Ue(x.rec.longest) : "–"], ["⏱️", "Tijdmodus", (x.rec.time || 0) + " wrd"], ["🟣", "Expertmodus", (x.rec.expert || 0) + "/5"], ["👹", "Hoogste baas", x.rec.boss || "–"], ["💵", "Munten vandaag", "€" + (x.rec.dayCoinsD === today() ? x.rec.dayCoins : 0)]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + esc(c[2]) + "</strong></div>"; }).join("") + "</div></div>" +
       '<div class="panel"><h2>🎨 Avatar aanpassen</h2>' +
@@ -806,7 +808,7 @@
      ============================================================ */
   G.post = function (p) {
     try {
-      if (p === "shop") G.rShop(); else if (p === "ach") G.rAch(); else if (p === "home") G.rHome(); else if (p === "mode") G.rMode(); else if (p === "stats") G.rProf();
+      if (p === "shop") G.rShop(); else if (p === "ach") G.rAch(); else if (p === "home") G.rHome(); else if (p === "mode") G.rMode(); else if (p === "stats") G.rProf(); else if (p === "topo") { if (G.rTopo) G.rTopo(); }
     } catch (e) { try { console.warn("FGx.post", p, e); } catch (z) {} }
   };
   G.refresh = function () {
