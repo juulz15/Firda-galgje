@@ -301,9 +301,9 @@
       var r = S.res, last = S.i + 1 >= S.qs.length;
       $("tpHint").hidden = true;
       var cls = r.v === "hit" ? "hit" : r.v === "near" ? "near" : "miss";
-      var txt = r.v === "hit" ? "🎯 Raak!" : r.v === "near" ? "👍 Dichtbij!" : "❌ Ernaast";
+      var txt = r.v === "hit" ? "Raak!" : r.v === "near" ? "Dichtbij!" : "Ernaast";
       res.hidden = false; res.className = "tp-res " + cls;
-      var money = (r.coins || r.xp ? '<div class="m tp-rw">' + (r.coins ? "+€" + r.coins + ",-" : "") + (r.coins && r.xp ? " · " : "") + (r.xp ? "+" + r.xp + " XP" : "") + "</div>" : "");
+      var money = '<div class="m tp-rw">Verdiend: <b>+€' + (r.coins || 0) + ',-</b> · <b>+' + (r.xp || 0) + ' XP</b></div>';
       var vr = '<div class="tp-rt tp-vd">' + txt + "</div>";
       ok.hidden = false; ok.disabled = false; ok.textContent = last ? "🏁 Afronden" : "Volgende ➜"; ok.onclick = nextQ;
       var tok = ++animTok, fast = !animate || reduce;
