@@ -40,7 +40,7 @@
     var a = G.api().a; if (!a.x2) return null;
     var x = a.x2, t = x.topo;
     if (!t || typeof t !== "object") t = x.topo = {};
-    ["p", "hit", "near", "best", "rounds", "perfect"].forEach(function (k) { if (typeof t[k] !== "number" || !isFinite(t[k])) t[k] = 0; });
+    ["p", "hit", "near", "best", "rounds", "perfect", "bestPts"].forEach(function (k) { if (typeof t[k] !== "number" || !isFinite(t[k])) t[k] = 0; });
     if (!Array.isArray(t.seen)) t.seen = [];
     if (!t.day || typeof t.day !== "object") t.day = { d: "", coins: 0 };
     if (t.day.d !== today()) t.day = { d: today(), coins: 0 };
@@ -64,7 +64,7 @@
     var all = pool(reg), fresh = all.filter(function (c) { return t.seen.indexOf(c.id) < 0; });
     if (fresh.length < ROUND) { t.seen = []; fresh = all.slice(); }
     var qs = shuffle(fresh.slice()).slice(0, Math.min(ROUND, all.length));
-    S = { reg: reg, qs: qs, i: 0, hit: 0, near: 0, coins: 0, xp: 0, phase: "ask", res: null, tol: REG[reg][6] };
+    S = { pts: 0, log: [], reg: reg, qs: qs, i: 0, hit: 0, near: 0, coins: 0, xp: 0, phase: "ask", res: null, tol: REG[reg][6] };
     pin = null; save(); sync(true);
   }
   function cur() { return S && S.qs[S.i]; }
@@ -77,13 +77,13 @@
     host.innerHTML =
       '<div class="hero tp-h"><div><h2>🌍 Topo</h2><p>Alle hoofdsteden van de wereld. Pin de stad op de kaart en verdien munten en XP.</p></div><div class="ic">🌍</div></div>' +
       '<div id="tpMenu"></div>' +
-      '<div id="tpGame" hidden>' +
-      '<div class="tp-top"><div class="tp-prog" id="tpProg"></div><div class="tp-sc" id="tpSc"></div><button class="pn zsm" id="tpStop" type="button">✕ Stop</button></div>' +
+      '<div id="tpGame" hidden><div class="tp-stage">' +
+      '<div class="tp-map" id="tpMapBox"><div class="tp-tools"><button type="button" id="tpZi" aria-label="Inzoomen">＋</button><button type="button" id="tpZo" aria-label="Uitzoomen">－</button><button type="button" id="tpZr" aria-label="Kaart herstellen" title="Kaart herstellen">⌂</button></div><div class="tp-hint" id="tpHint"></div></div>' +
+      '<div class="tp-vig"></div>' +
+      '<div class="tp-hud"><div class="tp-chips"><span class="tp-prog" id="tpProg"></span><span class="tp-sc" id="tpSc"></span></div><button class="tp-stop" id="tpStop" type="button" aria-label="Ronde stoppen">✕</button></div>' +
       '<div class="tp-q" id="tpQ" role="status" aria-live="polite"></div>' +
-      '<div class="tp-map" id="tpMapBox"><div class="tp-tools"><button type="button" id="tpZi" aria-label="Inzoomen">＋</button><button type="button" id="tpZo" aria-label="Uitzoomen">－</button><button type="button" id="tpZr" aria-label="Kaart herstellen" title="Kaart herstellen">⌂</button></div><div class="tp-hint" id="tpHint">Tik op de kaart om je pin te zetten. Sleep om te bewegen, knijp of scroll om te zoomen.</div></div>' +
-      '<div class="tp-act"><button class="pc" id="tpOk" type="button" disabled>📍 Plaats pin</button></div>' +
-      '<div class="tp-res" id="tpRes" hidden></div>' +
-      '</div>';
+      '<div class="tp-bot"><div class="tp-res" id="tpRes" hidden></div><button class="tp-guess" id="tpOk" type="button" disabled>📍 Plaats pin</button></div>' +
+      '</div></div>';
     var box = $("tpMapBox");
     var svg = mk("svg", { id: "tpSvg", "class": "tp-svg", viewBox: "0 6 360 142", preserveAspectRatio: "none", role: "img", "aria-label": "Wereldkaart" }, null);
     box.insertBefore(svg, box.firstChild);
@@ -155,7 +155,8 @@
     var g = mk("g", { "data-px": 1, "data-x": at.x, "data-y": at.y, "class": "tp-pin " + (cls || "") }, UI.ov);
     var i = mk("g", { "class": "tp-in" }, g);
     mk("line", { x1: 0, y1: 0, x2: 0, y2: -20, "class": "tp-stick" }, i);
-    mk("circle", { cx: 0, cy: -23, r: 6, "class": "tp-head" }, i);
+    mk("circle", { cx: 0, cy: -23, r: 7.5, "class": "tp-head" }, i);
+    mk("circle", { cx: -2, cy: -25, r: 2, "class": "tp-shine" }, i);
     mk("circle", { cx: 0, cy: 0, r: 1.6, "class": "tp-tip" }, i);
     return g;
   }
@@ -166,11 +167,14 @@
     var i = mk("g", { "class": "tp-in" }, g);
     mk("circle", { cx: 0, cy: 0, r: 9, "class": "tp-ring" }, i);
     mk("circle", { cx: 0, cy: 0, r: 3.2, "class": "tp-dot" }, i);
-    var t = mk("text", { x: 0, y: -14, "text-anchor": "middle", "class": "tp-lab" }, i); t.textContent = label;
+    mk("line", { x1: 0, y1: 0, x2: 0, y2: -30, "class": "tp-fpole" }, i);
+    mk("path", { d: "M0 -30 L20 -24 L0 -17Z", "class": "tp-flag" }, i);
+    var t = mk("text", { x: 0, y: -38, "text-anchor": "middle", "class": "tp-lab" }, i); t.textContent = label;
     return g;
   }
   function redrawPin() {
     UI.ov.querySelectorAll(".tp-pin.me").forEach(function (n) { n.remove(); });
+    if ($("tpHint") && S && S.phase === "ask") $("tpHint").hidden = !!pin;
     if (pin && S && S.phase === "ask") { var xy = ll2xy(pin.lat, pin.lon, view.cx); drawPin(pin, xy, "me drop"); }
     apply();
   }
@@ -222,7 +226,7 @@
     $("tpZr").onclick = function () { fitRegion(S ? S.reg : "all", true); };
     $("tpOk").onclick = confirmPin;
     $("tpStop").onclick = function () { G.api().L("Ronde stoppen? Je beloning tot nu toe blijft staan.", function () { endRound(true); }, "Stoppen", "Doorgaan"); };
-    window.addEventListener("resize", function () { if (UI.svg && $("topo").classList.contains("on")) apply(); });
+    window.addEventListener("resize", function () { if (UI.svg && $("topo").classList.contains("on")) { fitStage(); apply(); } });
   }
   function centerPt() { var r = UI.box.getBoundingClientRect(); return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 }; }
   function zoomAt(pt, f, animate) {
@@ -241,9 +245,13 @@
   }
 
   /* ---------- beoordelen ---------- */
+  var PSC = { all: 1500, eu: 500 };
+  function scorePts(d, reg) { return d <= 20 ? 1000 : Math.round(1000 * Math.exp(-(d - 20) / (PSC[reg] || 1100))); }
+  function fmt(n) { return Math.round(n).toLocaleString("nl-NL"); }
   function confirmPin() {
     if (!S || S.phase !== "ask" || !pin) return;
     var c = cur(), d = Math.round(hav(pin.lat, pin.lon, c.lat, c.lon));
+    var pts = scorePts(d, S.reg); S.pts += pts; S.log.push({ hs: c.hs, d: d, pts: pts, v: d <= S.tol[0] ? "hit" : d <= S.tol[1] ? "near" : "miss" });
     var tol = S.tol, v = d <= tol[0] ? "hit" : d <= tol[1] ? "near" : "miss";
     var t = X(), api = G.api(), coins = 0, xp = 0;
     t.p++; if (t.seen.indexOf(c.id) < 0) t.seen.push(c.id); if (t.seen.length > 400) t.seen.shift();
@@ -254,7 +262,7 @@
     if (xp) { S.xp += xp; api.Zn(xp); }
     if (v === "hit") { api.a.qc = (api.a.qc | 0) + 1; try { G.ev("quiz"); } catch (e) {} api.He && api.He(["#00e5bd", "#fff", "#ffd24a"], 40); api.U("ok"); }
     else if (v === "near") api.U("click");
-    S.phase = "result"; S.res = { d: d, v: v, coins: coins, xp: xp, pin: { lat: pin.lat, lon: pin.lon } };
+    S.phase = "result"; S.res = { pts: pts, d: d, v: v, coins: coins, xp: xp, pin: { lat: pin.lat, lon: pin.lon } };
     save(); try { G.check(); } catch (e) {}
     show(true);
   }
@@ -276,25 +284,36 @@
       if (s.hit === ROUND) { t.perfect++; try { G.grantBox("b"); } catch (e) {} extra += (extra ? " · " : "") + "Perfecte ronde! 📦"; try { api.He(); api.U("win"); } catch (e) {} }
     }
     save(); try { api.Re(); G.check(); } catch (e) {}
-    lastRound = { hit: s.hit, near: s.near, coins: s.coins, extra: extra, aborted: aborted, total: aborted ? 0 : s.qs.length };
+    if (!aborted && s.qs.length >= ROUND && s.pts > t.bestPts) t.bestPts = s.pts;
+    lastRound = { pts: s.pts, log: s.log, hit: s.hit, near: s.near, coins: s.coins, extra: extra, aborted: aborted, total: aborted ? 0 : s.qs.length };
     sync(true);
   }
   var lastRound = null;
 
   /* ---------- schermen ---------- */
+  function fitStage() {
+    try {
+      var stg = UI.box && UI.box.parentNode; if (!stg) return;
+      stg.style.height = "";
+      var rr = stg.getBoundingClientRect(), mob = window.innerWidth <= 800;
+      var h = window.innerHeight - Math.max(0, rr.top) - (mob ? 84 : 20);
+      stg.style.height = Math.max(380, Math.min(820, h)) + "px";
+    } catch (e) {}
+  }
   function show(animate) {
     var c = cur(); if (!c) return;
-    $("tpMenu").hidden = true; $("tpGame").hidden = false;
+    $("tpMenu").hidden = true; $("tpGame").hidden = false; var hh = document.querySelector("#topo .tp-h"); if (hh) hh.style.display = "none";
+    fitStage();
     $("tpProg").textContent = "Vraag " + (S.i + 1) + " / " + S.qs.length + " · " + REG[S.reg][0];
-    $("tpSc").textContent = "🎯 " + S.hit + (S.near ? " · 👍 " + S.near : "") + " · €" + S.coins;
+    $("tpSc").textContent = "⭐ " + fmt(S.pts);
     var q = $("tpQ");
     q.innerHTML = '<span class="tp-qi">📍</span><span>Waar ligt <b>' + esc(c.hs) + '</b>?<small>hoofdstad van ' + esc(c.land) + "</small></span>";
     var res = $("tpRes"), ok = $("tpOk");
     clearOv(); apply();
     if (S.phase === "ask") {
-      res.hidden = true; ok.hidden = false; ok.disabled = !pin; ok.textContent = "📍 Plaats pin"; ok.onclick = confirmPin;
-      $("tpHint").textContent = "Tik op de kaart om je pin te zetten. Sleep om te bewegen, knijp of scroll om te zoomen.";
-      $("tpHint").hidden = false;
+      res.hidden = true; ok.hidden = false; ok.disabled = !pin; ok.className = "tp-guess"; ok.textContent = "📍 Plaats pin"; ok.onclick = confirmPin;
+      $("tpHint").textContent = "Tik op de kaart om je pin te zetten · sleep en zoom om te zoeken";
+      $("tpHint").hidden = !!pin;
       if (S.i === 0 || !animate) fitRegion(S.reg, false); else fitRegion(S.reg, true);
       redrawPin();
     } else {
@@ -303,18 +322,26 @@
       var cls = r.v === "hit" ? "hit" : r.v === "near" ? "near" : "miss";
       var txt = r.v === "hit" ? "Raak!" : r.v === "near" ? "Dichtbij!" : "Ernaast";
       res.hidden = false; res.className = "tp-res " + cls;
-      var money = '<div class="m tp-rw">Verdiend: <b>+€' + (r.coins || 0) + ',-</b> · <b>+' + (r.xp || 0) + ' XP</b></div>';
-      var vr = '<div class="tp-rt tp-vd">' + txt + "</div>";
-      ok.hidden = false; ok.disabled = false; ok.textContent = last ? "🏁 Afronden" : "Volgende ➜"; ok.onclick = nextQ;
+      var vr = txt;
+      ok.hidden = false; ok.disabled = false; ok.className = "tp-guess next"; ok.textContent = last ? "🏁 Afronden" : "Volgende ➜"; ok.onclick = nextQ;
       var tok = ++animTok, fast = !animate || reduce;
       var pp = ll2xy(r.pin.lat, r.pin.lon, view.cx), pt = ll2xy(c.lat, c.lon, pp.x);
       var hlp = DATA.paths[c.id];
       var dx = Math.abs(pt.x - pp.x), dy = Math.abs(pt.y - pp.y), b = boxSize();
       var w = Math.min(360, Math.max(dx + 14, (dy + 10) * b.w / b.h, 12) * 1.5);
-      var cam = { cx: (pt.x + pp.x) / 2, cy: (pt.y + pp.y) / 2, w: w };
+      var cam = { cx: (pt.x + pp.x) / 2, cy: (pt.y + pp.y) / 2 + 40 * w / b.w, w: w };
       function dtxt(n) { return Math.round(n).toLocaleString("nl-NL"); }
+      var money = '<div class="m tp-rw' + (fast ? " now" : "") + '">Verdiend: <b>+€' + (r.coins || 0) + ',-</b> · <b>+' + (r.xp || 0) + ' XP</b></div>';
       function panel(n, done) {
-        res.innerHTML = vr.replace("tp-vd", "tp-vd" + (done ? " on" : "")) + "<div>Je pin lag <b>" + dtxt(n) + " km</b> van " + esc(c.hs) + " vandaan." + (done ? money : "") + "</div>";
+        res.innerHTML = '<div class="tp-rh"><span class="tp-rt tp-vd' + (done ? " on" : "") + '">' + vr + '</span><span class="tp-dist">Je pin lag <b>' + dtxt(n) + ' km</b> van ' + esc(c.hs) + ' vandaan.</span></div>' +
+          (done ? '<div class="tp-pb"><i></i><span><b id="tpPts">0</b> / 1.000 punten</span></div>' + money : "");
+      }
+      function animPts() {
+        var bar = res.querySelector(".tp-pb i"), pn = $("tpPts"); if (!bar || !pn) return;
+        if (fast) { bar.style.transition = "none"; bar.style.width = (r.pts / 10) + "%"; pn.textContent = fmt(r.pts); return; }
+        setTimeout(function () { if (tok === animTok) bar.style.width = (r.pts / 10) + "%"; }, 40);
+        var t0 = performance.now();
+        (function cnt(now) { if (tok !== animTok) return; var k = Math.min(1, (now - t0) / 1100); pn.textContent = fmt(r.pts * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(cnt); else pn.textContent = fmt(r.pts); })(t0);
       }
       function showHl() { if (hlp) [-360, 0, 360].forEach(function (o) { var p = mk("path", { d: hlp, "class": "tp-hlp" }, UI.hl); p.setAttribute("transform", "translate(" + o + " 0)"); }); }
       var ln = mk("line", { x1: pp.x, y1: pp.y, x2: pt.x, y2: pt.y, "class": "tp-line" }, UI.ov);
@@ -326,7 +353,7 @@
       function finish() {
         if (tok !== animTok) return;
         ln.setAttribute("x2", pt.x); ln.setAttribute("y2", pt.y); lt.textContent = dtxt(r.d) + " km";
-        panel(r.d, true); res.classList.add("done"); apply();
+        panel(r.d, true); animPts(); res.classList.add("done"); apply();
       }
       if (fast) {
         showHl(); drawTarget(c, pt, c.hs); drawPin(r.pin, pp, "me");
@@ -359,17 +386,17 @@
   }
   function menu() {
     var t = X(), el = $("tpMenu"); if (!el) return;
-    $("tpGame").hidden = true; el.hidden = false;
+    $("tpGame").hidden = true; el.hidden = false; var hh = document.querySelector("#topo .tp-h"); if (hh) hh.style.display = "";
     var rate = t.p ? Math.round(t.hit / t.p * 100) : 0, left = Math.max(0, DAYCAP - t.day.coins);
     var lr = lastRound;
     el.innerHTML =
-      (lr ? '<div class="panel tp-last"><h2>' + (lr.aborted ? "Ronde gestopt" : "🏁 Ronde klaar!") + '</h2><p><b>' + lr.hit + '</b> raak' + (lr.near ? ", " + lr.near + " dichtbij" : "") + (lr.total ? " van " + lr.total + " vragen" : "") + " · +€" + lr.coins + ",-" + (lr.extra ? "<br>" + esc(lr.extra) : "") + "</p></div>" : "") +
+      (lr ? '<div class="panel tp-last"><h2>' + (lr.aborted ? "Ronde gestopt" : "🏁 Ronde klaar!") + '</h2><p><b>' + lr.hit + '</b> raak' + (lr.near ? ", " + lr.near + " dichtbij" : "") + (lr.total ? " van " + lr.total + " vragen" : "") + " · +€" + lr.coins + ",-" + (lr.extra ? "<br>" + esc(lr.extra) : "") + '</p><div class="tp-big">⭐ ' + fmt(lr.pts || 0) + ' <small>punten</small></div><div class="tp-log">' + (lr.log || []).map(function (e) { return '<div class="tp-lr ' + e.v + '"><i></i><span>' + esc(e.hs) + '</span><em>' + fmt(e.d) + ' km</em><b>' + fmt(e.pts) + '</b></div>'; }).join("") + "</div></div>" : "") +
       '<div class="panel"><h2>Kies een gebied</h2><div class="tp-regs">' +
       ORDER.map(function (k) { var n = pool(k).length; return '<button type="button" class="tp-reg' + (t.reg === k ? " on" : "") + '" data-r="' + k + '"><i>' + REG[k][1] + "</i><b>" + REG[k][0] + "</b><small>" + n + " hoofdsteden</small></button>"; }).join("") +
       '</div><div class="tp-go"><button class="pc" id="tpStart" type="button">▶ Start ronde (10 vragen)</button></div>' +
       '<p class="m">Raak = binnen ' + REG[t.reg][6][0] + ' km (+€8 +10 XP). Dichtbij = binnen ' + REG[t.reg][6][1] + ' km (+€3 +4 XP). Bonus: 5+ raak +€15, 8+ raak +€40, 10/10 een Mystery Box. Munten via Topo: nog €' + left + " vandaag.</p></div>" +
       '<div class="panel"><h2>📊 Jouw Topo-stats</h2><div class="grid tp-st">' +
-      [["🎯", "Raak", t.hit], ["📍", "Gespeeld", t.p], ["📈", "Raak-%", rate + "%"], ["🏆", "Beste ronde", t.best + "/10"], ["🏁", "Rondes", t.rounds], ["💎", "Perfect", t.perfect]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + c[2] + "</strong></div>"; }).join("") + "</div></div>";
+      [["🎯", "Raak", t.hit], ["📍", "Gespeeld", t.p], ["📈", "Raak-%", rate + "%"], ["🏆", "Beste ronde", t.best + "/10"], ["🏁", "Rondes", t.rounds], ["💎", "Perfect", t.perfect], ["⭐", "Beste score", fmt(t.bestPts)]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + c[2] + "</strong></div>"; }).join("") + "</div></div>";
     el.querySelectorAll("[data-r]").forEach(function (b) { b.onclick = function () { t.reg = b.dataset.r; save(); lastRound = null; menu(); }; });
     $("tpStart").onclick = function () { lastRound = null; startRound(t.reg); };
   }
@@ -398,14 +425,21 @@
   var st = document.createElement("style");
   st.textContent =
     ".tp-h{background:linear-gradient(120deg,#0e5a6e,#1d4e89 60%,#2b3a8a)}" +
-    ".tp-top{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 10px}.tp-prog{font-weight:800;flex:1;min-width:140px}.tp-sc{background:#0b1424aa;padding:5px 12px;border-radius:99px;font-weight:700;font-size:14px}" +
-    ".tp-q{display:flex;gap:12px;align-items:center;padding:14px 16px;border-radius:18px;background:linear-gradient(120deg,#274a78,#1a2a4a);border:1px solid #ffffff22;font-size:clamp(18px,4.5vw,24px);margin-bottom:10px}" +
+
+    ".tp-q{position:absolute;z-index:4;top:60px;left:50%;transform:translateX(-50%);width:min(92%,560px);box-sizing:border-box;pointer-events:none;display:flex;gap:12px;align-items:center;padding:10px 18px;border-radius:18px;background:#0b1424e8;border:1px solid #ffffff2e;box-shadow:0 10px 30px #0008;font-size:clamp(17px,4.2vw,23px)}" +
     ".tp-q small{display:block;color:var(--m,#9fb2cc);font-size:.62em;margin-top:2px}.tp-qi{font-size:1.6em}.tp-q b{color:var(--c,#00e5bd)}" +
-    ".tp-map{position:relative;width:100%;height:clamp(300px,58vh,640px);border-radius:18px;overflow:hidden;background:#0d2a45;border:2px solid #ffffff22;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}" +
+    ".tp-stage{position:relative;height:clamp(480px,calc(100vh - 150px),820px);border-radius:22px;overflow:hidden;border:1px solid #ffffff2a;box-shadow:0 18px 50px #0009;background:radial-gradient(ellipse at 50% 40%,#17507f,#081a30 78%)}" +
+    ".tp-map{position:absolute;inset:0;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}" +
+    ".tp-vig{position:absolute;inset:0;pointer-events:none;z-index:2;box-shadow:inset 0 0 90px 8px #02101fcc}" +
+    ".tp-hud{position:absolute;left:12px;right:12px;top:12px;z-index:4;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.tp-chips{display:flex;gap:8px;flex-wrap:wrap}" +
+    ".tp-prog,.tp-sc{background:#0b1424e0;border:1px solid #ffffff2a;padding:7px 14px;border-radius:99px;font-weight:800;font-size:14px}.tp-sc{color:#ffd24a}" +
+    ".tp-stop{pointer-events:auto;width:38px;height:38px;border-radius:50%;padding:0;background:#0b1424e0;border:1px solid #ffffff33;color:#fff;box-shadow:none;font-size:15px;cursor:pointer}" +
+    ".tp-bot{position:absolute;left:0;right:0;bottom:14px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 12px;pointer-events:none}.tp-bot>*{pointer-events:auto}" +
+    ".tp-guess{min-width:min(86%,300px);padding:15px 30px;border-radius:99px;border:0;font-size:18px;font-weight:900;color:#04251c;background:linear-gradient(180deg,#5cf3c8,#17c79a);box-shadow:0 6px 0 #0b7a5e,0 12px 24px #0008;cursor:pointer;transition:transform .12s,filter .2s}.tp-guess:active{transform:translateY(3px)}.tp-guess:disabled{filter:grayscale(.85) brightness(.7);cursor:not-allowed;box-shadow:0 6px 0 #2b3b45}.tp-guess.next{background:linear-gradient(180deg,#ffe27a,#ffb82e);box-shadow:0 6px 0 #a56d00,0 12px 24px #0008;color:#3a2600}.tp-guess:not(:disabled):not(.next){animation:tpBeat 1.6s ease-in-out infinite}@keyframes tpBeat{50%{transform:scale(1.04)}}" +
     ".tp-svg{position:absolute;inset:0;width:100%;height:100%;display:block}" +
-    ".tp-sea{fill:#0d2a45}.tp-grat line{stroke:#ffffff12;stroke-width:.15}" +
-    ".tp-c{fill:#3a6aa3;stroke:#0b1d33;stroke-width:.12;vector-effect:non-scaling-stroke;stroke-width:.8px;stroke-linejoin:round}" +
-    ".tp-hlp{fill:#18c79a;stroke:#fff;stroke-width:1.4px;vector-effect:non-scaling-stroke;opacity:.95}" +
+    ".tp-sea{fill:none}.tp-grat line{stroke:#ffffff14;stroke-width:.15}" +
+    ".tp-c{fill:#3f7aa9;stroke:#b5d8f5;stroke-opacity:.4;vector-effect:non-scaling-stroke;stroke-width:.7px;stroke-linejoin:round}" +
+    ".tp-hlp{fill:#1fd1a0;stroke:#fff;stroke-width:1.6px;vector-effect:non-scaling-stroke;opacity:.95;animation:tpHl .8s ease-out both}@keyframes tpHl{from{opacity:0}to{opacity:.95}}" +
     ".tp-in{transform-box:view-box}" +
     ".tp-pin.drop .tp-in{animation:tpDrop .45s cubic-bezier(.3,1.4,.5,1) both}" +
     "@keyframes tpDrop{0%{transform:translateY(-70px);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}" +
@@ -417,19 +451,23 @@
     ".tp-dlb{fill:#0b1424;stroke:#ffd24a;stroke-width:1.5}.tp-dlt{fill:#fff;font:800 12px system-ui,sans-serif}" +
     ".tp-hlp{animation:tpHl .8s ease-out both}@keyframes tpHl{from{opacity:0}to{opacity:.95}}" +
     ".tp-vd{opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}.tp-vd.on{opacity:1;transform:none}" +
-    ".tp-rw{animation:tpRw .5s cubic-bezier(.2,1.6,.4,1) both}@keyframes tpRw{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}" +
+    ".tp-rw{animation:tpRw .5s cubic-bezier(.2,1.6,.4,1) 1.1s both}.tp-rw.now{animation:none}@keyframes tpRw{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}" +
     ".tp-res.hit.done{animation:tpGlow 1s ease-out}@keyframes tpGlow{0%{box-shadow:0 0 0 0 #00e5bd99}100%{box-shadow:0 0 0 22px #00e5bd00}}" +
     ".tp-line{stroke:#ffd24a;stroke-width:2px;stroke-dasharray:6 5;vector-effect:non-scaling-stroke}" +
     ".tp-stick{stroke:#fff;stroke-width:2.2;stroke-linecap:round}.tp-head{fill:#ff4d6a;stroke:#fff;stroke-width:2}.tp-tip{fill:#fff}" +
     ".tp-pin{pointer-events:none;filter:drop-shadow(0 2px 2px #0008)}.tp-ring{fill:#00e5bd22;stroke:#00e5bd;stroke-width:2}.tp-dot{fill:#00e5bd}" +
     ".tp-lab{fill:#fff;font:700 13px system-ui,sans-serif;paint-order:stroke;stroke:#0b1d33;stroke-width:3.5px}.tp-tgt{pointer-events:none}" +
-    ".tp-tools{position:absolute;right:10px;top:10px;z-index:3;display:flex;flex-direction:column;gap:6px}.tp-tools button{width:42px;height:42px;border-radius:12px;font-size:20px;line-height:1;padding:0;background:#0b1424e6;color:#fff;border:1px solid #ffffff33;box-shadow:none}" +
-    ".tp-hint{position:absolute;left:10px;bottom:10px;right:64px;z-index:2;font-size:13px;background:#0b1424cc;padding:7px 11px;border-radius:12px;pointer-events:none;color:#d7e3f5}" +
-    ".tp-act{display:flex;gap:10px;margin:12px 0}.tp-act button{flex:1;padding:14px;font-size:17px}" +
-    ".tp-res{padding:14px 16px;border-radius:16px;border:2px solid #ffffff33;background:#1a2a4a;margin-bottom:10px}.tp-res.hit{border-color:#00e5bd;background:#0e3a3a}.tp-res.near{border-color:#ffbd50;background:#3a2f12}.tp-res.miss{border-color:#ff6075;background:#3a1a22}.tp-rt{font-size:22px;font-weight:900;margin-bottom:4px}" +
+    ".tp-tools{position:absolute;right:12px;top:50%;transform:translateY(-50%);z-index:3;display:flex;flex-direction:column;gap:6px}.tp-tools button{width:42px;height:42px;border-radius:12px;font-size:20px;line-height:1;padding:0;background:#0b1424e6;color:#fff;border:1px solid #ffffff33;box-shadow:none;cursor:pointer}" +
+    ".tp-hint{position:absolute;left:50%;transform:translateX(-50%);bottom:92px;z-index:2;font-size:13px;white-space:nowrap;max-width:92%;overflow:hidden;text-overflow:ellipsis;background:#0b1424cc;padding:7px 14px;border-radius:99px;pointer-events:none;color:#d7e3f5}.tp-hint[hidden]{display:none}" +
+
+    ".tp-res{width:min(100%,560px);box-sizing:border-box;padding:12px 16px;border-radius:20px;border:2px solid #ffffff33;background:#0b1424f0;box-shadow:0 10px 30px #0009;margin:0}.tp-res[hidden]{display:none}.tp-res.hit{border-color:#38f0c0}.tp-res.near{border-color:#ffc15a}.tp-res.miss{border-color:#ff7186}" +
+    ".tp-rh{display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap}.tp-rt{font-size:24px;font-weight:900}.tp-res.hit .tp-rt{color:#38f0c0}.tp-res.near .tp-rt{color:#ffc15a}.tp-res.miss .tp-rt{color:#ff7186}.tp-dist{font-size:15px}" +
+    ".tp-pb{position:relative;height:28px;border-radius:99px;background:#ffffff1a;overflow:hidden;margin:10px 0 6px}.tp-pb i{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#ffb82e,#ffe27a);border-radius:99px;transition:width 1.1s cubic-bezier(.2,.8,.2,1)}.tp-pb span{position:relative;display:block;text-align:center;font-weight:900;font-size:14px;line-height:28px;color:#fff;text-shadow:0 1px 3px #000b}" +
+    ".tp-flag{fill:#1fd1a0;stroke:#fff;stroke-width:1.4}.tp-fpole{stroke:#fff;stroke-width:2.2;stroke-linecap:round}.tp-shine{fill:#fff;opacity:.55}" +
+    ".tp-big{font-size:30px;font-weight:900;color:#ffd24a;margin:6px 0 2px}.tp-big small{font-size:14px;color:var(--m,#9fb2cc);font-weight:700}.tp-log{display:grid;gap:5px;margin-top:8px}.tp-lr{display:grid;grid-template-columns:10px 1fr auto 64px;gap:10px;align-items:center;font-size:14px;padding:6px 10px;background:#ffffff0d;border-radius:10px}.tp-lr i{width:10px;height:10px;border-radius:50%;background:#ff7186}.tp-lr.hit i{background:#38f0c0}.tp-lr.near i{background:#ffc15a}.tp-lr em{font-style:normal;color:var(--m,#9fb2cc)}.tp-lr b{text-align:right;color:#ffd24a}" +
     ".tp-regs{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,170px),1fr));gap:10px;margin:8px 0 14px}.tp-reg{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px;border-radius:16px;background:#243852;border:2px solid transparent;color:#fff;box-shadow:none}.tp-reg i{font-size:30px;font-style:normal}.tp-reg small{color:var(--m,#9fb2cc)}.tp-reg.on{border-color:var(--c,#00e5bd);background:#1d4a4f}" +
     ".tp-go{display:flex}.tp-go button{flex:1;padding:14px;font-size:17px}.tp-st{grid-template-columns:repeat(3,minmax(0,1fr))}.tp-last{border-color:#ffbd50}" +
-    "@media(max-width:560px){.tp-st{grid-template-columns:repeat(2,minmax(0,1fr))}.tp-map{height:clamp(280px,52vh,520px)}}" +
+    "@media(max-width:560px){.tp-st{grid-template-columns:repeat(2,minmax(0,1fr))}.tp-stage{min-height:380px}body:has(#topo.on #tpGame:not([hidden])) .mtop,body:has(#topo.on #tpGame:not([hidden])) .top{display:none}.tp-res{padding:10px 14px;border-radius:16px}.tp-rt{font-size:20px}.tp-pb{height:24px;margin:8px 0 4px}.tp-pb span{line-height:24px;font-size:13px}.tp-dist{font-size:14px}.tp-q{top:56px}.tp-guess{font-size:17px;padding:14px 24px}}" +
     "@media(prefers-reduced-motion:reduce){.tp-in,.tp-rip,.tp-hlp,.tp-vd,.tp-rw{animation:none!important;transition:none!important}.tp-vd{opacity:1;transform:none}}";
   document.head.appendChild(st);
 })();
