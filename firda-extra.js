@@ -887,7 +887,7 @@
       lbFetch(t);
       var c = lbCache[t], me = FX.uid && FX.uid(), body;
       if (!c) body = '<p class="lbn">Laden…</p>';
-      else if (c.err === "db" || (c.err && /column|schema|400|42703|PGRST/i.test(c.err))) body = '<p class="lbn">📴 Deze lijst werkt zodra <b>supabase_v2.sql</b> is uitgevoerd in Supabase (SQL Editor).</p>';
+      else if (c.err === "db" || (c.err && /column|schema|400|42703|PGRST/i.test(c.err))) body = '<p class="lbn">📴 Deze lijst werkt zodra <b>supabase_v2.sql</b> is uitgevoerd in Supabase (SQL Editor).<br><small>Melding: ' + esc((t === "topo" ? G.topoErr : G.dbErr) || c.err || "nog niet gecontroleerd") + '</small></p>';
       else if (c.err) body = '<p class="lbn">⚠️ Ranglijst niet bereikbaar.<br><small>' + esc(c.err) + "</small></p>";
       else if (!c.rows.length) body = '<p class="lbn">Nog niemand in deze lijst. Wees de eerste! 🚀</p>';
       else {
