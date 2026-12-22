@@ -745,7 +745,7 @@
   G.rProf = function () {
     var el = $("fgProf"); if (!el) return;
     var x = X(), a = api.a;
-    var s = JSON.stringify([x, a.name, a.level, a.xp, a.wins, a.losses, a.best, a.perfect, a.letters, a.qc, a.skin, a.owned.length, a.ach.length, a.seen.length, a.coins, a.fast, a.top, a.total]);
+    var s = JSON.stringify([!!($("fgProf3") && $("fgProf3").firstChild), x, a.name, a.level, a.xp, a.wins, a.losses, a.best, a.perfect, a.letters, a.qc, a.skin, a.owned.length, a.ach.length, a.seen.length, a.coins, a.fast, a.top, a.total]);
     if (!sig("prof", s) && el.firstChild) return;
     var lv = a.level, need = api.need(lv), pct = Math.min(100, a.xp / need * 100);
     var total = a.total || 0, wr = total ? Math.round(a.wins / total * 100) : 0;
@@ -756,7 +756,7 @@
     var xAch = x.ach.length;
     var html =
       '<div class="hero prof-h"><canvas class="av fgpav" width="90" height="105" aria-label="Jouw avatar"></canvas><div class="fgpi"><h2>' + esc(x.badge ? x.badge + " " : "") + esc(a.name) + '</h2><div class="fgtl">🏷️ ' + esc(G.title(lv)) + '</div>' +
-      '<div class="fglv"><b>Level ' + lv + '</b><div class="bar"><div style="width:' + pct + '%"></div></div><small>' + a.xp + " / " + need + " XP · nog " + (need - a.xp) + " tot level " + (lv + 1) + "</small></div><small class=\"m\">Profielversie 18-12-b</small></div></div>" +
+      '<div class="fglv"><b>Level ' + lv + '</b><div class="bar"><div style="width:' + pct + '%"></div></div><small>' + a.xp + " / " + need + " XP · nog " + (need - a.xp) + " tot level " + (lv + 1) + "</small></div><small class=\"m\">Profielversie 22-12</small></div></div>" +
       '<div class="panel"><h2>📊 Extra statistieken</h2><div class="grid fgst">' +
       [["🎯", "Winst%", wr + "%"], ["🔤", "Letters", a.letters], ["🌍", "Topo raak", (x.topo && x.topo.hit) | 0], ["⚔️", "Duels gewonnen", x.duelsWon], ["👹", "Bazen verslagen", x.boss.kills], ["📦", "Boxes geopend", x.opened]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + c[2] + "</strong></div>"; }).join("") + "</div></div>" +
       '<div class="panel"><h2>🏅 Persoonlijke records</h2><div class="grid fgst">' +
@@ -767,18 +767,18 @@
       '<p class="m">Kader</p><div class="chips">' + x.frames.map(function (f) { return '<button data-fr="' + f + '" class="' + (x.frame === f ? "on" : "") + '">' + esc(FRL[f].n) + "</button>"; }).join("") + "</div>" +
       '<p class="m">Winst-effect</p><div class="chips">' + x.fxO.map(function (f) { return '<button data-fx="' + f + '" class="' + (x.fx === f ? "on" : "") + '">' + FXL[f].e + " " + esc(FXL[f].n) + "</button>"; }).join("") + "</div>" +
       '<p class="m">Gekozen titel</p><div class="chips">' + titles.map(function (t) { return '<button data-ti="' + t[0] + '" class="' + (curT === t[0] ? "on" : "") + '">' + esc(t[1]) + "</button>"; }).join("") + "</div>" +
-      '<p class="m">Spelersnaam</p><div class="zo-row" style="display:flex;gap:8px;flex-wrap:wrap"><input type="text" id="fgNm" maxlength="16" value="' + esc(a.name) + '" aria-label="Spelersnaam" autocomplete="off" style="flex:1;min-width:150px;padding:10px;font-size:16px"><button class="pc" id="fgNs" type="button">Naam opslaan</button></div>' +
+      '' +
       '<p class="m">Skin</p><select id="fgSk" aria-label="Kies je skin" style="width:100%;padding:10px;font-size:16px">' + api.le.filter(function (k) { return a.owned.indexOf(k.id) > -1; }).map(function (k) { return '<option value="' + esc(k.id) + '"' + (a.skin === k.id ? " selected" : "") + ">" + esc(k.name) + " · " + esc(k.rar) + "</option>"; }).join("") + '</select>' +
       '<p class="m">Meer skins koop je in de <a href="#" data-go3="shop">Skinwinkel</a>.</p></div>' +
       '<div class="panel"><h2>🏆 Verzamelde prestaties <small class="m">' + (a.ach.length + xAch) + " behaald</small></h2>" +
       '<div class="fgbadges">' + a.ach.map(function (id) { var d = api.ACH.filter(function (z) { return z[0] === id; })[0]; return d ? '<span class="fgbg" title="' + esc(d[2]) + '">🏅 ' + esc(d[1]) + "</span>" : ""; }).join("") + X_ACH.filter(function (d) { return x.ach.indexOf(d.id) > -1; }).map(function (d) { return '<span class="fgbg" style="border-color:' + RAR_C[d.rar] + '" title="' + esc(d.d) + '">💎 ' + esc(d.n) + "</span>"; }).join("") + "</div></div>";
-    var cut = html.indexOf('<div class="panel"><h2>📊 Extra statistieken'), el2 = $("fgProf2");
-    el.innerHTML = html.slice(0, cut);          /* hero bovenaan, direct onder de bestaande statistieken volgt de rest */
-    if (el2) el2.innerHTML = html.slice(cut);
-    el = el.parentNode;
-    var ns = $("fgNs"), nm = $("fgNm"), sk = $("fgSk");
-    if (ns) ns.onclick = function () { var v = (nm.value || "").trim(); if (!v || v === api.a.name) return; $("ni").value = v; $("ns").click(); };
-    if (nm) nm.onkeydown = function (e) { e.stopPropagation(); if (e.key === "Enter") { e.preventDefault(); ns.click(); } };
+    var cut = html.indexOf('<div class="panel"><h2>📊 Extra statistieken'), cA = html.indexOf('<div class="panel"><h2>🎨 Avatar aanpassen'), cB = html.indexOf('<div class="panel"><h2>🏆 Verzamelde'),
+      el2 = $("fgProf2"), el3 = $("fgProf3");
+    el.innerHTML = html.slice(0, cut);          /* hero bovenaan de statistieken */
+    if (el2) el2.innerHTML = html.slice(cut, cA) + html.slice(cB);
+    if (el3) el3.innerHTML = html.slice(cA, cB).replace("🎨 Avatar aanpassen", "🎨 Profiel &amp; avatar aanpassen");
+    el = document;
+    var sk = $("fgSk");
     if (sk) sk.onchange = function () { if (api.a.owned.indexOf(sk.value) > -1) { api.a.skin = sk.value; save(); api.U("ok"); api.Q(); } };
     el.querySelectorAll("[data-bg]").forEach(function (b) { b.onclick = function () { x.bg = b.dataset.bg; save(); api.U("ok"); api.Q(); }; });
     el.querySelectorAll("[data-bd]").forEach(function (b) { b.onclick = function () { x.badge = b.dataset.bd; save(); api.U("ok"); api.Q(); }; });
@@ -809,7 +809,7 @@
      ============================================================ */
   G.post = function (p) {
     try {
-      if (p === "shop") G.rShop(); else if (p === "ach") G.rAch(); else if (p === "home") G.rHome(); else if (p === "mode") G.rMode(); else if (p === "stats") G.rProf(); else if (p === "topo") { if (G.rTopo) G.rTopo(); }
+      if (p === "shop") G.rShop(); else if (p === "ach") G.rAch(); else if (p === "home") G.rHome(); else if (p === "mode") G.rMode(); else if (p === "stats" || p === "set") G.rProf(); else if (p === "topo") { if (G.rTopo) G.rTopo(); }
     } catch (e) { try { console.warn("FGx.post", p, e); } catch (z) {} }
   };
   G.refresh = function () {
@@ -848,8 +848,11 @@
       .catch(function (e) { G.dbTopo = false; G.topoErr = String(e && e.message || e); })
       .then(function () {
         G.tpBusy = 0;
-        if (G.dbTopo && topoBest() > 0 && FX.push) { try { FX.push(); } catch (e) {} }
-        if (cb) cb();
+        if (G.dbTopo && topoBest() > 0 && FX.push) {
+          var pr; try { pr = FX.push(); } catch (e) { pr = Promise.reject(e); }
+          Promise.resolve(pr).then(function () { G.pushErr = ""; }, function (e) { G.pushErr = String(e && e.message || e); })
+            .then(function () { delete lbCache.topo; G.sigs.lb = ""; if (api.page() === "lb") G.rLb(); if (cb) cb(); });
+        } else if (cb) cb();
       });
   }
   G.topoSync = function () { probeTopo(function () { delete lbCache.topo; }); };
@@ -889,7 +892,7 @@
       if (!c) body = '<p class="lbn">Laden…</p>';
       else if (c.err === "db" || (c.err && /column|schema|400|42703|PGRST/i.test(c.err))) body = '<p class="lbn">📴 Deze lijst werkt zodra <b>supabase_v2.sql</b> is uitgevoerd in Supabase (SQL Editor).<br><small>Melding: ' + esc((t === "topo" ? G.topoErr : G.dbErr) || c.err || "nog niet gecontroleerd") + '</small></p>';
       else if (c.err) body = '<p class="lbn">⚠️ Ranglijst niet bereikbaar.<br><small>' + esc(c.err) + "</small></p>";
-      else if (!c.rows.length) body = '<p class="lbn">Nog niemand in deze lijst. Wees de eerste! 🚀</p>';
+      else if (!c.rows.length) body = '<p class="lbn">Nog niemand in deze lijst. Wees de eerste! 🚀' + (t === "topo" && topoBest() > 0 ? "<br><small>Jouw beste: " + topoBest().toLocaleString("nl-NL") + " punten. " + (!(FX.nm && FX.nm()) ? "Kies eerst een naam (Instellingen of Profiel) om op de lijst te komen." : G.pushErr ? "Versturen mislukt: " + esc(G.pushErr) : "Wordt verstuurd, even wachten en opnieuw openen…") + "</small>" : "") + "</p>";
       else {
         var key = { dag: "dag_punten", week: "week_punten", wins: "wins", reeks: "beste_reeks", level: "level", topo: "topo_best" }[t], lab = { dag: "punten", week: "punten", wins: "winst", reeks: "op rij", level: "level", topo: "punten" }[t], top = Math.max(1, c.rows[0][key] | 0);
         body = '<div class="lrows">' + c.rows.map(function (r, i) {
@@ -1205,6 +1208,7 @@
       /* pagina-containers (alleen als index.html ze niet al bevat) */
       var main = document.querySelector("main"), quiz = $("quiz");
       ["mode"].forEach(function (id) { if (!$(id) && main) { var s = document.createElement("section"); s.className = "page"; s.id = id; main.insertBefore(s, quiz || null); } });
+      var stg = $("set"); if (stg && !$("fgProf3")) { var p3 = document.createElement("div"); p3.id = "fgProf3"; stg.insertBefore(p3, stg.children[1] || null); }
       var stp = $("stats"); if (stp && !$("fgProf")) { var pf = document.createElement("div"); pf.id = "fgProf"; stp.insertBefore(pf, stp.firstChild); var p2 = document.createElement("div"); p2.id = "fgProf2"; var sc = $("sc"); stp.insertBefore(p2, sc ? sc.nextSibling : null); }
       /* spelmodus-balk bovenaan de spelpagina */
       var pl = $("play");
