@@ -393,12 +393,13 @@
       (lr ? '<div class="panel tp-last"><h2>' + (lr.aborted ? "Ronde gestopt" : "🏁 Ronde klaar!") + '</h2><p><b>' + lr.hit + '</b> raak' + (lr.near ? ", " + lr.near + " dichtbij" : "") + (lr.total ? " van " + lr.total + " vragen" : "") + " · +€" + lr.coins + ",-" + (lr.extra ? "<br>" + esc(lr.extra) : "") + '</p><div class="tp-big">⭐ ' + fmt(lr.pts || 0) + ' <small>punten</small></div><div class="tp-log">' + (lr.log || []).map(function (e) { return '<div class="tp-lr ' + e.v + '"><i></i><span>' + esc(e.hs) + '</span><em>' + fmt(e.d) + ' km</em><b>' + fmt(e.pts) + '</b></div>'; }).join("") + "</div></div>" : "") +
       '<div class="panel"><h2>Kies een gebied</h2><div class="tp-regs">' +
       ORDER.map(function (k) { var n = pool(k).length; return '<button type="button" class="tp-reg' + (t.reg === k ? " on" : "") + '" data-r="' + k + '"><i>' + REG[k][1] + "</i><b>" + REG[k][0] + "</b><small>" + n + " hoofdsteden</small></button>"; }).join("") +
-      '</div><div class="tp-go"><button class="pc" id="tpStart" type="button">▶ Start ronde (10 vragen)</button></div>' +
+      '</div><div class="tp-go"><button class="pc" id="tpStart" type="button">▶ Start ronde (10 vragen)</button> <button class="pn" id="tpLb" type="button">🏆 Ranglijst</button></div>' +
       '<p class="m">Raak = binnen ' + REG[t.reg][6][0] + ' km (+€8 +10 XP). Dichtbij = binnen ' + REG[t.reg][6][1] + ' km (+€3 +4 XP). Bonus: 5+ raak +€15, 8+ raak +€40, 10/10 een Mystery Box. Munten via Topo: nog €' + left + " vandaag.</p></div>" +
       '<div class="panel"><h2>📊 Jouw Topo-stats</h2><div class="grid tp-st">' +
       [["🎯", "Raak", t.hit], ["📍", "Gespeeld", t.p], ["📈", "Raak-%", rate + "%"], ["🏆", "Beste ronde", t.best + "/10"], ["🏁", "Rondes", t.rounds], ["💎", "Perfect", t.perfect], ["⭐", "Beste score", fmt(t.bestPts)]].map(function (c) { return '<div class="card"><i class="ci">' + c[0] + "</i><small>" + c[1] + "</small><strong>" + c[2] + "</strong></div>"; }).join("") + "</div></div>";
     el.querySelectorAll("[data-r]").forEach(function (b) { b.onclick = function () { t.reg = b.dataset.r; save(); lastRound = null; menu(); }; });
     $("tpStart").onclick = function () { lastRound = null; startRound(t.reg); };
+    $("tpLb").onclick = function () { try { G.ui.lb = "topo"; G.sigs.lb = ""; G.api().Ge("lb"); } catch (e) {} };
   }
   function sync(force) {
     if (!built) { built = build(); if (!built) return; }

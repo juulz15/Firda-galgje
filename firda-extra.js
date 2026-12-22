@@ -615,9 +615,10 @@
     if (!sig("mode", s) && el.firstChild) return;
     var bhp = bd.target;
     el.innerHTML =
-      '<div class="hero md-h"><div><h2>🎯 Spelmodi</h2><p>Kies een uitdaging. Elke modus levert munten, XP en soms een Mystery Box op.</p></div><div class="ic">🎯</div></div>' +
+      '<div class="hero md-h"><div><h2>🎯 Spelmodi</h2><p>Alle Galgje-spelmodi op één plek. Elke modus levert munten, XP en soms een Mystery Box op.</p></div><div class="ic">🎯</div></div>' +
       '<div class="fgmg">' +
-      mcard("🎮", "Klassiek", "Het bekende galgje met opbouw van moeilijkheid.", "", '<button class="pc" data-go2="play">Spelen</button>') +
+      mcard("🎮", "Galgje (klassiek)", "Het bekende galgje met opbouw van moeilijkheid.", "", '<button class="pc" data-go2="play">Spelen</button>') +
+      mcard("⚔️", "Galgje Duel", "Speel met z'n tweeën tegen een vriend. Met beurt-indicator, scorebord en revanche.", "", '<button class="pc" data-go2="duel">Spelen</button>') +
       mcard("⏱️", "Tijdmodus", "120 seconden. Elk goed woord +3s, elk fout woord −8s. Hoe meer woorden hoe beter.", "Record: " + (x.rec.time || 0) + " woorden", '<button class="pc" data-m="time">Start</button>') +
       mcard("🟣", "Expertmodus", "5 expertwoorden met geheime categorie. Je mag 1 woord verliezen. Foutloos = bonus.", "Beste: " + (x.rec.expert || 0) + " / 5", '<button class="pc" data-m="expert">Start</button>') +
       mcard(bd.e, "Eindbaas: " + esc(bd.n), "Versla de baas met " + bhp + " lange woorden. Je hebt 3 levens. Beloning: €" + bd.r + ", " + bd.xp + " XP en een box.", "Verslagen: " + x.boss.kills, '<button class="pc" data-m="boss">Vecht!</button>') +
@@ -838,17 +839,19 @@
   }
   G.lbx = function () {
     if (!G.dbReady) return {};
-    try { var p = lbBase(), a = api.a; return { wins: a.wins | 0, beste_reeks: a.best | 0, dag: today(), dag_punten: p.dag | 0, week: monday(), week_punten: p.week | 0 }; } catch (e) { return {}; }
+    try { var p = lbBase(), a = api.a, o = { wins: a.wins | 0, beste_reeks: a.best | 0, dag: today(), dag_punten: p.dag | 0, week: monday(), week_punten: p.week | 0 }, tb = G.dbTopo ? { topo_best: Math.min(10000, Math.max(0, ((a.x2 && a.x2.topo && a.x2.topo.bestPts) | 0))) } : {}; for (var kk in tb) o[kk] = tb[kk]; return o; } catch (e) { return {}; }
   };
   function probeDb() {
     if (!window.FX || !FX.get) return;
     FX.get("leaderboard?select=wins,beste_reeks,dag,dag_punten,week,week_punten&limit=1").then(function () { G.dbReady = true; G.dbErr = ""; }).catch(function (e) { G.dbReady = false; G.dbErr = String(e && e.message || e); });
+    FX.get("leaderboard?select=topo_best&limit=1").then(function () { G.dbTopo = true; }).catch(function () { G.dbTopo = false; });
   }
-  var LBTABS = [["dag", "📅 Vandaag"], ["week", "🗓️ Week"], ["", "🌍 Maand / Alles"], ["wins", "🏆 Overwinningen"], ["level", "⭐ Levels"], ["reeks", "🔥 Reeksen"]];
+  var LBTABS = [["dag", "📅 Vandaag"], ["week", "🗓️ Week"], ["", "🌍 Maand / Alles"], ["wins", "🏆 Overwinningen"], ["level", "⭐ Levels"], ["reeks", "🔥 Reeksen"], ["topo", "🌍 Topo"]];
   function lbQuery(t) {
-    var sel = "leaderboard?select=" + (G.dbReady ? "id,naam,woorden,level,wins,beste_reeks,dag_punten,week_punten" : "id,naam,woorden,level") + "&limit=30&";
+    var sel = "leaderboard?select=" + (G.dbReady ? "id,naam,woorden,level,wins,beste_reeks,dag_punten,week_punten" + (G.dbTopo ? ",topo_best" : "") : "id,naam,woorden,level") + "&limit=30&";
     if (t === "dag") return sel + "dag=eq." + today() + "&order=dag_punten.desc,bijgewerkt.asc";
     if (t === "week") return sel + "week=eq." + monday() + "&order=week_punten.desc,bijgewerkt.asc";
+    if (t === "topo") return sel + "topo_best=gt.0&order=topo_best.desc,bijgewerkt.asc";
     if (t === "wins") return sel + "order=wins.desc,bijgewerkt.asc";
     if (t === "reeks") return sel + "order=beste_reeks.desc,bijgewerkt.asc";
     return sel + "order=level.desc,woorden.desc";
@@ -859,7 +862,7 @@
     if (lbBusy || (c && !force && Date.now() - c.t < 15000)) return;
     lbBusy = 1;
     var q = lbQuery(t);
-    if (t !== "level" && !G.dbReady) { lbCache[t] = { t: Date.now(), err: "db", rows: [] }; lbBusy = 0; return; }
+    if ((t !== "level" && !G.dbReady) || (t === "topo" && !G.dbTopo)) { lbCache[t] = { t: Date.now(), err: "db", rows: [] }; lbBusy = 0; return; }
     FX.get(q).then(function (rows) { lbCache[t] = { t: Date.now(), rows: rows || [] }; }).catch(function (e) { lbCache[t] = { t: Date.now(), err: String(e.message || e), rows: [] }; }).then(function () { lbBusy = 0; G.sigs.lb = ""; if (api.page() === "lb") G.rLb(); });
   }
   G.rLb = function () {
@@ -875,14 +878,14 @@
       else if (c.err) body = '<p class="lbn">⚠️ Ranglijst niet bereikbaar.<br><small>' + esc(c.err) + "</small></p>";
       else if (!c.rows.length) body = '<p class="lbn">Nog niemand in deze lijst. Wees de eerste! 🚀</p>';
       else {
-        var key = { dag: "dag_punten", week: "week_punten", wins: "wins", reeks: "beste_reeks", level: "level" }[t], lab = { dag: "punten", week: "punten", wins: "winst", reeks: "op rij", level: "level" }[t], top = Math.max(1, c.rows[0][key] | 0);
+        var key = { dag: "dag_punten", week: "week_punten", wins: "wins", reeks: "beste_reeks", level: "level", topo: "topo_best" }[t], lab = { dag: "punten", week: "punten", wins: "winst", reeks: "op rij", level: "level", topo: "punten" }[t], top = Math.max(1, c.rows[0][key] | 0);
         body = '<div class="lrows">' + c.rows.map(function (r, i) {
           var nm = String(r.naam || "?"), h = 0; for (var k = 0; k < nm.length; k++) h = (h * 31 + nm.charCodeAt(k)) % 360;
           var v = r[key] | 0;
           return '<div class="lrow' + (r.id === me ? " is" : "") + '"><i class="rk">' + (i < 3 ? ["🥇", "🥈", "🥉"][i] : i + 1) + '</i><span class="lav" style="--h:' + h + '">' + esc((nm.trim()[0] || "?").toUpperCase()) + '</span><div class="lnm"><b>' + esc(nm) + "</b>" + (r.id === me ? '<span class="you">Jij</span>' : "") + (t === "level" ? "" : '<div class="lmb"><u style="width:' + Math.max(2, Math.round(v / top * 100)) + '%"></u></div>') + '</div><strong class="lsc2">' + v.toLocaleString("nl-NL") + "<small>" + lab + "</small></strong></div>";
         }).join("") + "</div>";
       }
-      host.innerHTML = '<h2 class="lbt">🏆 Ranglijst</h2>' + tabs + body + (t === "dag" || t === "week" ? '<p class="lbn">ℹ️ Punten van vandaag / deze week: wat je hebt verdiend sinds het begin van de ' + (t === "dag" ? "dag" : "week") + ".</p>" : "");
+      host.innerHTML = '<h2 class="lbt">🏆 Ranglijst</h2>' + tabs + body + (t === "topo" ? '<p class="lbn">ℹ️ Beste Topo-ronde (max. 10.000 punten).</p>' : "") + (t === "dag" || t === "week" ? '<p class="lbn">ℹ️ Punten van vandaag / deze week: wat je hebt verdiend sinds het begin van de ' + (t === "dag" ? "dag" : "week") + ".</p>" : "");
     } else if (!old) {
       var h2 = host.querySelector("h2.lbt");
       var d = document.createElement("div"); d.innerHTML = tabs;
