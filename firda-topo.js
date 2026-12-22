@@ -88,15 +88,20 @@
     var svg = mk("svg", { id: "tpSvg", "class": "tp-svg", viewBox: "0 6 360 142", preserveAspectRatio: "none", role: "img", "aria-label": "Wereldkaart" }, null);
     box.insertBefore(svg, box.firstChild);
     var defs = mk("defs", {}, svg), g = mk("g", { id: "tpLand", transform: "scale(" + (1 / DATA.q) + ")" }, defs);
+    var lg = mk("linearGradient", { id: "tpLg", gradientUnits: "userSpaceOnUse", x1: 0, y1: 0, x2: 0, y2: 180 * DATA.q }, defs);
+    [[0, "#eef4f8"], [.1, "#bfd2d2"], [.167, "#93bb9c"], [.25, "#79b57f"], [.333, "#b7c47c"], [.378, "#dcc48c"], [.444, "#8fc072"], [.5, "#4ea56a"], [.567, "#86b96c"], [.639, "#d3be88"], [.722, "#84b783"], [.833, "#cde0e3"], [1, "#f1f7f9"]].forEach(function (s) { mk("stop", { offset: s[0], "stop-color": s[1] }, lg); });
     function tint(id) { var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 7; return h % 4; }
-    for (var id in DATA.paths) mk("path", { d: DATA.paths[id], "data-i": id, "class": "tp-c k" + tint(id) }, g);
+    for (var id in DATA.paths) mk("path", { d: smooth(id), "data-i": id, "class": "tp-c k" + tint(id) }, g);
     mk("rect", { x: -400, y: -200, width: 1400, height: 600, "class": "tp-sea" }, svg);
     var grat = mk("g", { "class": "tp-grat" }, svg);
     for (var lo = -180; lo <= 540; lo += 30) mk("line", { x1: lo + 180 - 0, y1: 0, x2: lo + 180 - 0, y2: 180 }, grat);
     for (var la = -60; la <= 80; la += 30) mk("line", { x1: -400, y1: 90 - la, x2: 1000, y2: 90 - la }, grat);
-    mk("use", { href: "#tpLand", x: -360 }, svg);
-    mk("use", { href: "#tpLand", x: 0 }, svg);
-    mk("use", { href: "#tpLand", x: 360 }, svg);
+    UI.wr = [-360, 0, 360].map(function (o) {
+      var w = mk("g", { "class": "tp-w" }, svg);
+      mk("use", { href: "#tpLand", x: o, "class": "tp-lg" }, w);
+      mk("use", { href: "#tpLand", x: o }, w);
+      return w;
+    });
     UI.ms = mk("g", { "class": "tp-ms" }, svg);
     DATA.marks.forEach(function (m) {
       [-360, 0, 360].forEach(function (o) {
@@ -112,6 +117,28 @@
 
   /* ---------- weergave (viewBox volgt de breedte/hoogte van het vak) ---------- */
   function boxSize() { var r = UI.box.getBoundingClientRect(); return { w: Math.max(100, r.width), h: Math.max(100, r.height) }; }
+  var SMC = {};
+  function smooth(id) {
+    if (SMC[id]) return SMC[id];
+    var out = "", re = /([Mlz])([^Mlz]*)/g, m, ring = null, x = 0, y = 0;
+    function flush() {
+      if (!ring || ring.length < 3) { ring = null; return; }
+      var n = ring.length, i, p, q;
+      if (n < 5) { out += "M" + ring.map(function (a) { return a[0] + " " + a[1]; }).join("L") + "z"; ring = null; return; }
+      p = ring[n - 1]; q = ring[0];
+      out += "M" + (p[0] + q[0]) / 2 + " " + (p[1] + q[1]) / 2;
+      for (i = 0; i < n; i++) { p = ring[i]; q = ring[(i + 1) % n]; out += "Q" + p[0] + " " + p[1] + " " + (p[0] + q[0]) / 2 + " " + (p[1] + q[1]) / 2; }
+      out += "z"; ring = null;
+    }
+    while ((m = re.exec(DATA.paths[id]))) {
+      var c = m[1], nums = m[2].trim() ? m[2].trim().split(/[ ,]+/).map(Number) : [];
+      if (c === "M") { flush(); x = nums[0]; y = nums[1]; ring = [[x, y]]; }
+      else if (c === "l") { for (var k = 0; k + 1 < nums.length; k += 2) { x += nums[k]; y += nums[k + 1]; ring.push([x, y]); } }
+      else if (c === "z") { flush(); }
+    }
+    flush();
+    return (SMC[id] = out);
+  }
   function clampView() {
     var b = boxSize(), asp = b.h / b.w;
     view.w = Math.min(520, Math.max(1.5, view.w));
@@ -123,6 +150,7 @@
     if (!UI.svg) return;
     clampView();
     var b = boxSize(), h = view.w * b.h / b.w;
+    if (UI.wr) { var l = view.cx - view.w / 2, r = view.cx + view.w / 2; UI.wr[0].style.display = l < 6 ? "" : "none"; UI.wr[2].style.display = r > 354 ? "" : "none"; }
     UI.svg.setAttribute("viewBox", (view.cx - view.w / 2) + " " + (view.cy - h / 2) + " " + view.w + " " + h);
     var sc = view.w / b.w;   // kaart-eenheden per scherm-pixel
     UI.sc = sc;
@@ -316,7 +344,8 @@
     $("tpProg").textContent = "Vraag " + (S.i + 1) + " / " + S.qs.length + " · " + REG[S.reg][0];
     $("tpSc").textContent = "⭐ " + fmt(S.pts);
     var q = $("tpQ");
-    q.innerHTML = '<span class="tp-qi">📍</span><span>Waar ligt <b>' + esc(c.hs) + '</b>?<small>hoofdstad van ' + esc(c.land) + "</small></span>";
+    q.innerHTML = '<span class="tp-qi">📍</span><span class="tp-qt"><em>Waar ligt…</em><b>' + esc(c.hs) + '</b><small>hoofdstad van ' + esc(c.land) + "</small></span>";
+    q.classList.remove("in"); void q.offsetWidth; q.classList.add("in");
     var res = $("tpRes"), ok = $("tpOk");
     clearOv(); apply();
     if (S.phase === "ask") {
@@ -335,7 +364,7 @@
       ok.hidden = false; ok.disabled = false; ok.className = "tp-guess next"; ok.textContent = last ? "🏁 Afronden" : "Volgende ➜"; ok.onclick = nextQ;
       var tok = ++animTok, fast = !animate || reduce;
       var pp = ll2xy(r.pin.lat, r.pin.lon, view.cx), pt = ll2xy(c.lat, c.lon, pp.x);
-      var hlp = DATA.paths[c.id];
+      var hlp = DATA.paths[c.id] ? smooth(c.id) : null;
       var dx = Math.abs(pt.x - pp.x), dy = Math.abs(pt.y - pp.y), b = boxSize();
       var w = Math.min(360, Math.max(dx + 14, (dy + 10) * b.w / b.h, 12) * 1.5);
       var cam = { cx: (pt.x + pp.x) / 2, cy: (pt.y + pp.y) / 2 + 40 * w / b.w, w: w };
@@ -436,9 +465,14 @@
   st.textContent =
     ".tp-h{background:linear-gradient(120deg,#0e5a6e,#1d4e89 60%,#2b3a8a)}" +
 
-    ".tp-q{position:absolute;z-index:4;top:60px;left:50%;transform:translateX(-50%);width:min(92%,560px);box-sizing:border-box;pointer-events:none;display:flex;gap:12px;align-items:center;padding:10px 18px;border-radius:18px;background:#0b1424e8;border:1px solid #ffffff2e;box-shadow:0 10px 30px #0008;font-size:clamp(17px,4.2vw,23px)}" +
-    ".tp-q small{display:block;color:var(--m,#9fb2cc);font-size:.62em;margin-top:2px}.tp-qi{font-size:1.6em}.tp-q b{color:var(--c,#00e5bd)}" +
-    ".tp-stage{position:relative;height:clamp(480px,calc(100vh - 150px),820px);border-radius:22px;overflow:hidden;border:1px solid #ffffff2a;box-shadow:0 18px 50px #0009;background:radial-gradient(ellipse at 50% 40%,#17507f,#081a30 78%)}" +
+    ".tp-q{position:absolute;z-index:4;top:58px;left:50%;transform:translateX(-50%);max-width:92%;box-sizing:border-box;pointer-events:none;display:flex;gap:11px;align-items:center;padding:7px 20px 7px 8px;border-radius:99px;border:1.5px solid transparent;background:linear-gradient(#0a1426ee,#0d1a30ee) padding-box,linear-gradient(120deg,#00e5bd,#4d8dff 55%,#b05cff) border-box;box-shadow:0 8px 26px #0009,0 0 22px #00e5bd33}" +
+    ".tp-q.in{animation:tpQin .5s cubic-bezier(.2,1.3,.4,1) both}@keyframes tpQin{from{opacity:0;transform:translate(-50%,-14px) scale(.9)}to{opacity:1;transform:translate(-50%,0) scale(1)}}" +
+    ".tp-qi{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:18px;background:radial-gradient(circle at 35% 30%,#2b4a78,#0f1d38);box-shadow:inset 0 0 0 1.5px #ffffff26,0 0 12px #00e5bd44}" +
+    ".tp-qt{display:flex;flex-direction:column;line-height:1.1;min-width:0}.tp-qt em{font-style:normal;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#7fe9d3}" +
+    ".tp-qt b{font-size:clamp(18px,4.8vw,24px);font-weight:900;letter-spacing:-.01em;background:linear-gradient(90deg,#fff,#b9f5e8);-webkit-background-clip:text;background-clip:text;color:transparent;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 0}" +
+    ".tp-qt small{font-size:11.5px;color:#9fb2cc;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}" +
+
+    ".tp-stage{position:relative;height:clamp(480px,calc(100vh - 150px),820px);border-radius:22px;overflow:hidden;border:1px solid #ffffff2a;box-shadow:0 18px 50px #0009;background:radial-gradient(ellipse at 50% 35%,#1b6aa0 0%,#0f3d68 38%,#07182d 80%)}.tp-vig::after{content:\"\";position:absolute;inset:0;background:repeating-linear-gradient(115deg,#ffffff00 0 38px,#ffffff08 38px 40px);animation:tpSea 30s linear infinite;opacity:.6}@keyframes tpSea{to{background-position:400px 0}}" +
     ".tp-map{position:absolute;inset:0;touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none}" +
     ".tp-vig{position:absolute;inset:0;pointer-events:none;z-index:2;box-shadow:inset 0 0 90px 8px #02101fcc}" +
     ".tp-hud{position:absolute;left:12px;right:12px;top:12px;z-index:4;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}.tp-chips{display:flex;gap:8px;flex-wrap:wrap}" +
@@ -447,10 +481,12 @@
     ".tp-bot{position:absolute;left:0;right:0;bottom:14px;z-index:5;display:flex;flex-direction:column;align-items:center;gap:10px;padding:0 12px;pointer-events:none}.tp-bot>*{pointer-events:auto}" +
     ".tp-guess{min-width:min(86%,300px);padding:15px 30px;border-radius:99px;border:0;font-size:18px;font-weight:900;color:#04251c;background:linear-gradient(180deg,#5cf3c8,#17c79a);box-shadow:0 6px 0 #0b7a5e,0 12px 24px #0008;cursor:pointer;transition:transform .12s,filter .2s}.tp-guess:active{transform:translateY(3px)}.tp-guess:disabled{filter:grayscale(.85) brightness(.7);cursor:not-allowed;box-shadow:0 6px 0 #2b3b45}.tp-guess.next{background:linear-gradient(180deg,#ffe27a,#ffb82e);box-shadow:0 6px 0 #a56d00,0 12px 24px #0008;color:#3a2600}.tp-guess:not(:disabled):not(.next){animation:tpBeat 1.6s ease-in-out infinite}@keyframes tpBeat{50%{transform:scale(1.04)}}" +
     ".tp-svg{position:absolute;inset:0;width:100%;height:100%;display:block}" +
-    ".tp-sea{fill:none}.tp-grat line{stroke:#ffffff14;stroke-width:.15}" +
-    ".tp-c{fill-rule:evenodd;stroke:#e3f3ff;stroke-opacity:.55;vector-effect:non-scaling-stroke;stroke-width:.6px;stroke-linejoin:round}.tp-c.k0{fill:#4a84b3}.tp-c.k1{fill:#3f78a8}.tp-c.k2{fill:#5690b2}.tp-c.k3{fill:#4682a0}" +
-    ".tp-mk{pointer-events:none}.tp-mko{fill:#ffffff1f;stroke:#ffffff55;stroke-width:1}.tp-mki{stroke:#fff;stroke-width:1.2}.tp-mki.k0{fill:#4a84b3}.tp-mki.k1{fill:#3f78a8}.tp-mki.k2{fill:#5690b2}.tp-mki.k3{fill:#4682a0}" +
-    ".tp-hlp{fill:#1fd1a0;stroke:#fff;stroke-width:1.6px;vector-effect:non-scaling-stroke;opacity:.95;animation:tpHl .8s ease-out both}@keyframes tpHl{from{opacity:0}to{opacity:.95}}" +
+    ".tp-sea{fill:none}.tp-grat line{stroke:#bfe6ff;stroke-opacity:.12;stroke-width:.12;stroke-dasharray:1 1.4}" +
+    ".tp-c{fill:var(--lf,url(#tpLg));stroke:var(--ls,#10304c);stroke-opacity:var(--lo,.7);vector-effect:non-scaling-stroke;stroke-width:var(--lw,1px);stroke-linejoin:round;stroke-linecap:round;fill-rule:evenodd}.tp-c.k0{fill-opacity:1}.tp-c.k1{fill-opacity:.93}.tp-c.k2{fill-opacity:.97}.tp-c.k3{fill-opacity:.89}" +
+    ".tp-lg{--lf:none;--ls:#8fd8ff;--lo:.28;--lw:9px}" +
+    ".tp-svg{shape-rendering:geometricPrecision}" +
+    ".tp-mk{pointer-events:none}.tp-mko{fill:#ffffff26;stroke:#ffffff66;stroke-width:1}.tp-mki{fill:#fff3c4;stroke:#0d2b47;stroke-width:1.5}" +
+    ".tp-hl{filter:drop-shadow(0 0 7px #ffd24a)}.tp-hlp{fill:#ffd24a;stroke:#fff;stroke-width:1.8px;vector-effect:non-scaling-stroke;fill-opacity:.9;stroke-linejoin:round;animation:tpHl .8s ease-out both}@keyframes tpHl{from{opacity:0}to{opacity:1}}" +
     ".tp-in{transform-box:view-box}" +
     ".tp-pin.drop .tp-in{animation:tpDrop .45s cubic-bezier(.3,1.4,.5,1) both}" +
     "@keyframes tpDrop{0%{transform:translateY(-70px);opacity:0}60%{opacity:1}100%{transform:none;opacity:1}}" +
@@ -460,7 +496,7 @@
     "@keyframes tpRip{0%{transform:scale(.6);opacity:.9}100%{transform:scale(4.2);opacity:0}}" +
     ".tp-dl{pointer-events:none}.tp-dl.pop .tp-in{animation:tpPop2 .35s ease-out both}@keyframes tpPop2{from{transform:scale(.4);opacity:0}to{transform:none;opacity:1}}" +
     ".tp-dlb{fill:#0b1424;stroke:#ffd24a;stroke-width:1.5}.tp-dlt{fill:#fff;font:800 12px system-ui,sans-serif}" +
-    ".tp-hlp{animation:tpHl .8s ease-out both}@keyframes tpHl{from{opacity:0}to{opacity:.95}}" +
+    ""+
     ".tp-vd{opacity:0;transform:translateY(6px);transition:opacity .35s,transform .35s}.tp-vd.on{opacity:1;transform:none}" +
     ".tp-rw{font-size:15px;margin-top:4px;animation:tpRw .5s cubic-bezier(.2,1.6,.4,1) 1.1s both}.tp-rw.now{animation:none}@keyframes tpRw{from{transform:scale(.5);opacity:0}to{transform:none;opacity:1}}" +
     ".tp-res.hit.done{animation:tpGlow 1s ease-out}@keyframes tpGlow{0%{box-shadow:0 0 0 0 #00e5bd99}100%{box-shadow:0 0 0 22px #00e5bd00}}" +
