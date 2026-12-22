@@ -285,6 +285,7 @@
     }
     save(); try { api.Re(); G.check(); } catch (e) {}
     if (!aborted && s.qs.length >= ROUND && s.pts > t.bestPts) t.bestPts = s.pts;
+    try { if (G.topoSync) setTimeout(G.topoSync, 800); } catch (e) {}
     lastRound = { pts: s.pts, log: s.log, hit: s.hit, near: s.near, coins: s.coins, extra: extra, aborted: aborted, total: aborted ? 0 : s.qs.length };
     sync(true);
   }

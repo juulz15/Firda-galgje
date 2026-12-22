@@ -841,10 +841,23 @@
     if (!G.dbReady) return {};
     try { var p = lbBase(), a = api.a, o = { wins: a.wins | 0, beste_reeks: a.best | 0, dag: today(), dag_punten: p.dag | 0, week: monday(), week_punten: p.week | 0 }, tb = G.dbTopo ? { topo_best: Math.min(10000, Math.max(0, ((a.x2 && a.x2.topo && a.x2.topo.bestPts) | 0))) } : {}; for (var kk in tb) o[kk] = tb[kk]; return o; } catch (e) { return {}; }
   };
+  function topoBest() { var a = api.a; return Math.min(10000, Math.max(0, (a && a.x2 && a.x2.topo && a.x2.topo.bestPts) | 0)); }
+  function probeTopo(cb) {
+    if (!window.FX || !FX.get || G.tpBusy) return; G.tpBusy = 1;
+    FX.get("leaderboard?select=topo_best&limit=1").then(function () { G.dbTopo = true; G.topoErr = ""; })
+      .catch(function (e) { G.dbTopo = false; G.topoErr = String(e && e.message || e); })
+      .then(function () {
+        G.tpBusy = 0;
+        if (G.dbTopo && topoBest() > 0 && FX.push) { try { FX.push(); } catch (e) {} }
+        if (cb) cb();
+      });
+  }
+  G.topoSync = function () { probeTopo(function () { delete lbCache.topo; }); };
+  setInterval(function () { if (!document.hidden && G.dbTopo !== true && window.FX) probeTopo(); }, 45000);
   function probeDb() {
     if (!window.FX || !FX.get) return;
     FX.get("leaderboard?select=wins,beste_reeks,dag,dag_punten,week,week_punten&limit=1").then(function () { G.dbReady = true; G.dbErr = ""; }).catch(function (e) { G.dbReady = false; G.dbErr = String(e && e.message || e); });
-    FX.get("leaderboard?select=topo_best&limit=1").then(function () { G.dbTopo = true; }).catch(function () { G.dbTopo = false; });
+    probeTopo();
   }
   var LBTABS = [["dag", "📅 Vandaag"], ["week", "🗓️ Week"], ["", "🌍 Maand / Alles"], ["wins", "🏆 Overwinningen"], ["level", "⭐ Levels"], ["reeks", "🔥 Reeksen"], ["topo", "🌍 Topo"]];
   function lbQuery(t) {
@@ -862,7 +875,7 @@
     if (lbBusy || (c && !force && Date.now() - c.t < 15000)) return;
     lbBusy = 1;
     var q = lbQuery(t);
-    if ((t !== "level" && !G.dbReady) || (t === "topo" && !G.dbTopo)) { lbCache[t] = { t: Date.now(), err: "db", rows: [] }; lbBusy = 0; return; }
+    if ((t !== "level" && !G.dbReady) || (t === "topo" && !G.dbTopo)) { lbCache[t] = { t: Date.now() - 12000, err: "db", rows: [] }; lbBusy = 0; if (t === "topo") probeTopo(function () { delete lbCache.topo; G.sigs.lb = ""; if (api.page() === "lb") G.rLb(); }); return; }
     FX.get(q).then(function (rows) { lbCache[t] = { t: Date.now(), rows: rows || [] }; }).catch(function (e) { lbCache[t] = { t: Date.now(), err: String(e.message || e), rows: [] }; }).then(function () { lbBusy = 0; G.sigs.lb = ""; if (api.page() === "lb") G.rLb(); });
   }
   G.rLb = function () {
